@@ -1,0 +1,16 @@
+node_modules/
+dist/
+.env*
+*.log
+
+# Money stuff never goes in git: bank exports, the database, and backups.
+data/
+*.csv
+*.CSV
+*.xls
+*.xlsx
+*.qfx
+*.ofx
+*.db
+*.db-*
+*.sqlite*

@@ -1,0 +1,71 @@
+@import 'tailwindcss';
+@import '@fontsource-variable/schibsted-grotesk/wght.css';
+@import 'react-grid-layout/css/styles.css';
+
+:root {
+  color-scheme: light dark;
+  --page: light-dark(#eef3f0, #0d1513);
+  --surface: light-dark(#ffffff, #15211e);
+  --sunken: light-dark(#f4f8f6, #101a17);
+  --ink: light-dark(#13231e, #e9f2ee);
+  --ink-2: light-dark(#566861, #9bb0a8);
+  --line: light-dark(#dde6e1, #263630);
+  --accent: light-dark(#0f5c4a, #6fd6ae);
+  --on-accent: light-dark(#ffffff, #0b2019);
+  --soft: light-dark(#dcf0e8, #1c3a31);
+  --hero: light-dark(#0d3b31, #10453a);
+  --hero-ink: #f1fbf6;
+  --hero-ink-2: #b3d3c7;
+  --hero-track: #1f5a4c;
+  --mint: #7fe0b8;
+  --honey: #ffce6b;
+  --coral: #ff9d7a;
+  --bad: light-dark(#b3291f, #ff9384);
+  --good: light-dark(#006c10, #53c556);
+  --critical: #dc3c3d;
+  --warning: #fbb315;
+  --c1: light-dark(#257de0, #338ced);
+  --c2: light-dark(#f47230, #e76624);
+  --c3: light-dark(#00b894, #00a888);
+  --c4: light-dark(#f2a600, #d28e05);
+  --c5: light-dark(#ee7fac, #e24d8b);
+  --c6: light-dark(#008a17, #0aac23);
+  --c7: light-dark(#6a4ce2, #9887ef);
+  --c8: light-dark(#ec4647, #eb6263);
+  --c0: light-dark(#8d9b95, #788a83);
+}
+
+@theme inline {
+  --font-sans: 'Schibsted Grotesk Variable', system-ui, sans-serif;
+  --color-page: var(--page);
+  --color-surface: var(--surface);
+  --color-sunken: var(--sunken);
+  --color-ink: var(--ink);
+  --color-ink-2: var(--ink-2);
+  --color-line: var(--line);
+  --color-accent: var(--accent);
+  --color-on-accent: var(--on-accent);
+  --color-soft: var(--soft);
+  --color-bad: var(--bad);
+  --color-good: var(--good);
+}
+
+@layer base {
+  body { @apply bg-page text-ink font-sans antialiased; }
+  button, select, input[type='checkbox'], summary, label { cursor: pointer; }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  h1, h2, h3 { text-wrap: balance; }
+}
+
+.react-grid-item.react-grid-placeholder { background: var(--accent); opacity: 0.16; border-radius: 18px; }
+.react-grid-item.react-draggable-dragging { filter: drop-shadow(0 14px 22px rgb(8 40 32 / 0.22)); }
+.editing .react-grid-item { user-select: none; -webkit-user-select: none; }
+.editing:not(.touch) .react-grid-item { cursor: grab; }
+.touch .react-grid-item > .react-resizable-handle { width: 48px; height: 48px; }
+.react-grid-item > .react-resizable-handle { width: 36px; height: 36px; opacity: 1; z-index: 5; touch-action: none; }
+.react-grid-item > .react-resizable-handle::after { right: 9px; bottom: 9px; width: 11px; height: 11px; border-color: var(--accent); border-width: 0 3px 3px 0; border-bottom-right-radius: 5px; }
+.hero-handle > .react-resizable-handle::after { border-color: var(--mint); }
+
+@media (prefers-reduced-motion: reduce) {
+  *, ::before, ::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; }
+}

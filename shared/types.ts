@@ -1,0 +1,236 @@
+export type Bank = 'amex' | 'wealthsimple' | 'cibc'
+export type AccountKind = 'chequing' | 'credit'
+
+export interface Account {
+  id: number
+  key: string
+  name: string
+  bank: Bank
+  kind: AccountKind
+  flip: boolean
+  lastImportAt: string | null
+  latestTxn: string | null
+}
+
+export interface Txn {
+  id: number
+  accountId: number
+  importId: number
+  date: string
+  /** Text exactly as the bank wrote it. */
+  description: string
+  merchant: string
+  /** Negative is money out, positive is money in. */
+  amountCents: number
+  category: CategoryId
+  categorySource: Source
+  categoryRuleId: number | null
+  tags: TxnTag[]
+  /** True once a person has changed its category or tags. Rules leave it alone and ask instead. */
+  locked: boolean
+}
+
+/** Built-in ids the money maths relies on. Everything else can be renamed or deleted. */
+export const FIXED_CATEGORIES = ['other', 'income', 'transfer'] as const
+export type CategoryId = string
+export type BudgetPeriod = 'week' | 'month'
+export interface Category {
+  id: CategoryId
+  name: string
+  /** One of the eight chart colours, or null for grey. */
+  color: number | null
+  budgetCents: number | null
+  /** A week is a pay week, a month is a calendar month. */
+  budgetPeriod: BudgetPeriod
+}
+const cat = (id: string, name: string, color: number | null = null): Category => ({ id, name, color, budgetCents: null, budgetPeriod: 'week' })
+export const STARTER_CATEGORIES: Category[] = [
+  cat('groceries', 'Groceries', 1), cat('eating-out', 'Eating out', 2), cat('shopping', 'Shopping', 3), cat('transport', 'Transport', 4),
+  cat('fun', 'Fun', 5), cat('health', 'Health', 6), cat('home', 'Home and bills', 7), cat('loan', 'Loan payments', 8),
+  cat('other', 'Not sorted yet'), cat('income', 'Money in'), cat('transfer', 'Between my accounts'),
+]
+export const isSpendCategory = (id: string) => id !== 'income' && id !== 'transfer'
+
+export interface Tag { id: number; name: string }
+
+/** Who decided: a person, a saved rule, a built-in guess, or a matching transfer in another account. */
+export type Source = 'hand' | 'rule' | 'guess' | 'pair'
+export interface TxnTag { id: number; source: 'hand' | 'rule'; ruleId: number | null }
+
+export interface Rule {
+  id: number
+  enabled: boolean
+  /** Any of these, separated by commas. Empty matches every description. */
+  text: string
+  accountId: number | null
+  direction: 'any' | 'out' | 'in'
+  minCents: number | null
+  maxCents: number | null
+  category: CategoryId | null
+  tags: number[]
+}
+
+/** A saved rule disagrees with something set by hand. Nothing changes until the person decides. */
+export interface Suggestion {
+  txnId: number
+  category: { id: CategoryId; ruleId: number } | null
+  /** Tags the rules would put on. */
+  add: { id: number; ruleId: number }[]
+  /** Tags an earlier rule put on that no rule asks for any more. */
+  drop: number[]
+}
+export type Decision = 'mine' | 'new' | 'both'
+export interface RuleResult { id: number; updated: number; toCheck: number }
+
+export type RenewalCadence = 'weekly' | 'monthly' | 'yearly'
+/** What the person said about a repeating charge. A cadence is only set when they added it themselves. */
+export interface RenewalMark { key: string; status: 'keep' | 'cancelled' | 'ignored'; cadence: RenewalCadence | null; at: string }
+export interface Renewal {
+  key: string
+  name: string
+  cadence: RenewalCadence
+  amountCents: number
+  monthlyCents: number
+  lastDate: string
+  nextDate: string
+  status: 'found' | 'keep' | 'cancelled'
+  /** The old price, when it has just gone up. */
+  wasCents: number | null
+  isNew: boolean
+  /** The expected charge never came, so it has probably stopped. */
+  ended: boolean
+  chargedAfterCancel: boolean
+  /** What a year costs at the current price. */
+  yearlyCents: number
+  /** Paid so far, going back to the first charge in the imported files. */
+  totalCents: number
+  since: string
+  /** Actually paid in each calendar year, newest first. */
+  byYear: { year: string; cents: number }[]
+  txnIds: number[]
+}
+
+export type Cadence = 'weekly' | 'biweekly' | 'monthly' | 'yearly'
+export interface Bill {
+  id: string
+  name: string
+  amountCents: number
+  cadence: Cadence
+  /** Transactions containing this text are this bill, so they don't eat into spending money. */
+  match: string
+}
+export interface Plan {
+  weeklyPayCents: number | null
+  /** 0 is Sunday, 4 is Thursday. */
+  payday: number
+  weeklySavingsCents: number
+  bills: Bill[]
+  loan: { balanceCents: number | null; ratePct: number | null; monthlyPaymentCents: number | null }
+}
+export const EMPTY_PLAN: Plan = {
+  weeklyPayCents: null,
+  payday: 4,
+  weeklySavingsCents: 0,
+  bills: [],
+  loan: { balanceCents: null, ratePct: null, monthlyPaymentCents: null },
+}
+
+export interface ImportRecord {
+  id: number
+  accountId: number
+  filename: string
+  createdAt: string
+  rows: number
+}
+
+// ---- Dashboard components -------------------------------------------------
+
+export const VIEWS = ['left', 'number', 'bars', 'share', 'time', 'calendar', 'list', 'budgets', 'renewals', 'loan'] as const
+export type View = (typeof VIEWS)[number]
+export const RANGES = ['this-week', 'last-week', '4-weeks', '12-weeks', 'this-month', 'last-month', 'this-year', 'all', 'custom'] as const
+export type Range = (typeof RANGES)[number]
+export const MEASURES = ['spent', 'income', 'net', 'count'] as const
+export type Measure = (typeof MEASURES)[number]
+export const GROUPS = ['category', 'merchant', 'account', 'tag'] as const
+export type Group = (typeof GROUPS)[number]
+export const BUCKETS = ['day', 'week', 'month'] as const
+export type Bucket = (typeof BUCKETS)[number]
+
+export interface Query {
+  measure: Measure
+  range: Range
+  from: string | null
+  to: string | null
+  /** Empty means every account. */
+  accounts: number[]
+  /** Empty means every category that suits the measure. */
+  categories: CategoryId[]
+  /** Empty means tagged or not. Otherwise any of these tags. */
+  tags: number[]
+  search: string
+  minCents: number | null
+  groupBy: Group
+  bucket: Bucket
+  sort: 'newest' | 'biggest'
+}
+export interface Box { x: number; y: number; w: number; h: number }
+export interface Widget {
+  id: string
+  title: string
+  view: View
+  query: Query
+  /** A separate place on each screen size, so rearranging a phone leaves the desktop alone. */
+  wide: Box
+  medium: Box
+  narrow: Box
+}
+/** Desktop, tablet and phone. */
+export type GridSize = 'wide' | 'medium' | 'narrow'
+export const COLS: Record<GridSize, number> = { wide: 8, medium: 6, narrow: 2 }
+export const MAX_ROWS = 8
+
+export interface Snapshot {
+  accounts: Account[]
+  categories: Category[]
+  tags: Tag[]
+  rules: Rule[]
+  suggestions: Suggestion[]
+  renewals: RenewalMark[]
+  dismissedAlerts: string[]
+  /** The latest rule or review change that can still be undone. */
+  lastChange: { id: number; summary: string; at: string } | null
+  transactions: Txn[]
+  imports: ImportRecord[]
+  plan: Plan
+  widgets: Widget[]
+}
+
+export type DateOrder = 'mdy' | 'dmy'
+export interface ImportOptions {
+  text: string
+  filename: string
+  flip?: boolean
+  dateOrder?: DateOrder
+  bank?: Bank
+  kind?: AccountKind
+  accountId?: number
+  accountName?: string
+}
+export interface PreviewRow { date: string; merchant: string; amountCents: number; category: CategoryId; tags: number[]; duplicate: boolean }
+export interface ImportPreview {
+  bank: Bank
+  kind: AccountKind
+  accountId: number | null
+  accountName: string
+  flip: boolean
+  dateOrder: DateOrder | null
+  newRows: number
+  duplicates: number
+  skipped: { line: number; reason: string }[]
+  outCents: number
+  inCents: number
+  from: string
+  to: string
+  sample: PreviewRow[]
+  warnings: string[]
+}

@@ -1,0 +1,13 @@
+services:
+  finances:
+    build: .
+    restart: unless-stopped
+    ports:
+      # Only this machine can reach it. Tailscale Serve passes your own devices through.
+      - "127.0.0.1:3000:3000"
+    volumes:
+      - finances-data:/data
+
+volumes:
+  finances-data:
+    name: finances-data
