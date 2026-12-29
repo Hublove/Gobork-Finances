@@ -7,6 +7,8 @@ services:
       - "127.0.0.1:3000:3000"
     volumes:
       - finances-data:/data
+      # Bank files saved here import by themselves. Set BANK_FILES in .env to use another folder.
+      - ${BANK_FILES:-./bank-files}:/bank-files:ro
 
 volumes:
   finances-data:

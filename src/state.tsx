@@ -16,6 +16,7 @@ interface AppState {
   call: <T>(method: string, path: string, body?: unknown) => Promise<T>
   /** Sends a change, then reloads. Shows what went wrong and returns null if it failed. */
   change: <T>(method: string, path: string, body?: unknown) => Promise<T | null>
+  refresh: () => Promise<void>
   setWidgets: (next: Widget[] | ((w: Widget[]) => Widget[])) => void
   saveRule: (rule: Omit<Rule, 'id'> & { id?: number }) => Promise<boolean>
   deleteRule: (id: number) => Promise<void>
@@ -51,14 +52,18 @@ export function Provider({ children, loading }: { children: ReactNode; loading: 
     setData(next)
     setError('')
   }, [call])
+  /** A quiet reload. If the server is out of reach, what is on screen stays. */
+  const refresh = useCallback(() => queue.current.then(load).catch(() => {}), [load])
   useEffect(() => { load().catch((e: Error) => setError(e.message)) }, [load])
   // A tab left open overnight should wake up on the right day.
   useEffect(() => {
     const wake = () => { if (document.visibilityState === 'visible') setToday(localToday()) }
-    document.addEventListener('visibilitychange', wake)
+    // Files from the folder arrive without anyone touching this page.
+    const back = () => { wake(); if (document.visibilityState === 'visible') void refresh() }
+    document.addEventListener('visibilitychange', back)
     const timer = setInterval(wake, 60_000)
-    return () => { document.removeEventListener('visibilitychange', wake); clearInterval(timer) }
-  }, [])
+    return () => { document.removeEventListener('visibilitychange', back); clearInterval(timer) }
+  }, [refresh])
 
   const change = useCallback(async <T,>(method: string, path: string, body?: unknown): Promise<T | null> => {
     try {
@@ -100,7 +105,7 @@ export function Provider({ children, loading }: { children: ReactNode; loading: 
   if (!data) return loading
   return (
     <Ctx.Provider value={{
-      data, today, renewals, mode, setMode, call, change, setWidgets, undo,
+      data, today, renewals, mode, setMode, call, change, refresh, setWidgets, undo,
       category: (id) => data.categories.find((c) => c.id === id),
       tag: (id) => data.tags.find((t) => t.id === id),
       saveRule: async (rule) => report(await change<RuleResult>(rule.id ? 'PUT' : 'POST', rule.id ? `/rules/${rule.id}` : '/rules', rule), 'Rule saved.'),

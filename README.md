@@ -28,12 +28,26 @@ docker run --rm -v finances-data:/data -v "$PWD":/from node:24-bookworm-slim \
 docker compose up -d
 ```
 
+## Bank files that import by themselves
+
+Save CSV files to `bank-files/` next to `compose.yaml`, and they're imported within a minute. To use another folder, such as one your server already shares with your computer, put its full path in a `.env` file and run `docker compose up -d` again:
+
+```sh
+BANK_FILES=/srv/share/bank-files
+```
+
+- The first file from each account waits for you to check it once, under Import. So does any file with something unclear in it, such as dates that could be read two ways.
+- The app only reads the folder. It never moves or deletes your files, and it won't import the same file twice, so clear it out whenever you like. After removing an import, add that file again through the Import page.
+- Files must be readable by other users on the server (`chmod 644`), because the app runs without special access.
+- On payday (Thursday unless you change it under Plan), the dashboard asks for files from any account that hasn't had one that week.
+
 ## How it works
 
 - **Import** reads AMEX, Wealthsimple and CIBC files, shows what it understood, and saves nothing until you say so. Rows you already have are ignored.
 - **Not counted as spending:** card payments and money moved between your own accounts. They stay visible under Purchases.
 - **Dashboard** components each have their own accounts, dates, filters and grouping. Desktop, tablet and phone keep separate layouts.
 - **Rules** set a category or add tags, on old and new purchases. Anything you changed by hand is never overwritten. It goes to "Check these" instead. Rule changes can be undone.
+- **Student loan:** type the balance once. Payments after that date come off it, after any interest.
 - **Renewals** are spotted from charges that repeat weekly, monthly or yearly.
 
 ### Bank file formats

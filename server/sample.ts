@@ -72,7 +72,7 @@ export function sampleStore(today = localToday()): Store {
   store.savePlan({
     weeklyPayCents: 90_000, payday: 4, weeklySavingsCents: 10_000,
     bills: [{ id: 'rent', name: 'Rent', amountCents: 65_000, cadence: 'monthly', match: 'SAMPLE LANDLORD' }],
-    loan: { balanceCents: 1_450_000, ratePct: 5.2, monthlyPaymentCents: 14_000 },
+    loan: { balanceCents: 1_492_000, asOf: addDays(today, -100), match: '', ratePct: 5.2, monthlyPaymentCents: 14_000 },
   })
   return store
 }

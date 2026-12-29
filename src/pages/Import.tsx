@@ -1,5 +1,5 @@
 import { FileUp, Trash2, TriangleAlert } from 'lucide-react'
-import { useRef, useState, type DragEvent } from 'react'
+import { useEffect, useRef, useState, type DragEvent } from 'react'
 import { toast } from 'sonner'
 import { fmtDate } from '../../shared/dates.ts'
 import type { ImportOptions, ImportPreview } from '../../shared/types.ts'
@@ -13,15 +13,20 @@ const HOW = [
   { bank: 'CIBC', steps: 'On the website, choose Download Transactions from the menu, pick the account and dates, then the CSV or spreadsheet format.' },
 ]
 const GUESSED = { amex: 'AMEX', wealthsimple: 'Wealthsimple', cibc: 'CIBC' }
-interface Pending { options: ImportOptions; preview: ImportPreview | null; error: string }
+interface Pending { inboxId?: string; options: ImportOptions; preview: ImportPreview | null; error: string }
 
 export function Import() {
-  const { data, call, change, category, tag } = useApp()
+  const { data, call, change, refresh, category, tag } = useApp()
   const [files, setFiles] = useState<Pending[]>([])
   const [over, setOver] = useState(false)
   const [busy, setBusy] = useState(false)
   const [undoId, setUndoId] = useState<number | null>(null)
   const input = useRef<HTMLInputElement>(null)
+  const inbox = data.inbox
+  const watching = inbox !== null
+  // Files dropped in the folder show up here without a reload.
+  useEffect(() => { if (!watching) return; const t = setInterval(() => void refresh(), 10_000); return () => clearInterval(t) }, [watching, refresh])
+  const waiting = (inbox?.waiting ?? []).filter((w) => !files.some((f) => f.inboxId === w.id))
 
   const look = async (options: ImportOptions): Promise<Pending> => {
     try { return { options, preview: await call<ImportPreview>('POST', '/import/preview', options), error: '' } } catch (e) { return { options, preview: null, error: (e as Error).message } }
@@ -35,18 +40,29 @@ export function Import() {
     setBusy(false)
     if (input.current) input.current.value = ''
   }
-  const update = async (i: number, patch: Partial<ImportOptions>) => { const next = await look({ ...files[i]!.options, ...patch }); setFiles((x) => x.map((f, j) => (j === i ? next : f))) }
-  const drop = (i: number) => setFiles((x) => x.filter((_, j) => j !== i))
+  const review = async (id: string) => {
+    setBusy(true)
+    try {
+      const next = await look(await call<{ text: string; filename: string }>('GET', `/inbox/${id}`))
+      setFiles((x) => [...x, { ...next, inboxId: id }])
+    } catch (e) { toast.error((e as Error).message); await refresh() }
+    setBusy(false)
+  }
+  /** Tells the folder this file is finished with. If the server got there first, that's fine too. */
+  const settle = async (id: string | undefined, added: number | null) => { if (id) { await call('POST', `/inbox/${id}/done`, { added }).catch(() => {}); await refresh() } }
+  const update = async (i: number, patch: Partial<ImportOptions>) => { const next = await look({ ...files[i]!.options, ...patch }); setFiles((x) => x.map((f, j) => (j === i ? { ...next, inboxId: f.inboxId } : f))) }
+  const drop = async (i: number) => { await settle(files[i]!.inboxId, null); setFiles((x) => x.filter((_, j) => j !== i)) }
   const save = async (i: number) => {
     setBusy(true)
-    const { options, preview } = files[i]!
+    const { options, preview, inboxId } = files[i]!
     const r = await change<{ added: number; duplicates: number }>('POST', '/import', { ...options, flip: preview!.flip })
     if (r) {
+      await settle(inboxId, r.added)
       toast.success(`${plural(r.added, 'transaction')} added.${r.duplicates ? ` ${r.duplicates} you already had.` : ''}`)
       const rest = files.filter((_, j) => j !== i)
       // The account just made may now fit another waiting file.
-      setFiles(await Promise.all(rest.map((f) => (f.preview ? look(f.options) : f))))
-      if (!rest.length) location.hash = 'dashboard'
+      setFiles(await Promise.all(rest.map(async (f) => (f.preview ? { ...(await look(f.options)), inboxId: f.inboxId } : f))))
+      if (!rest.length && !waiting.length) location.hash = 'dashboard'
     }
     setBusy(false)
   }
@@ -62,6 +78,12 @@ export function Import() {
         <Button look="solid" className="mt-5" disabled={busy} onClick={() => input.current?.click()}>Choose files</Button>
         <input ref={input} type="file" accept=".csv,text/csv,.txt" multiple hidden onChange={(e) => void add(e.target.files)} />
       </div>
+
+      {inbox?.problem && <p className="mt-4 flex gap-2 font-medium text-bad"><TriangleAlert size={20} className="shrink-0" />{inbox.problem}</p>}
+      {waiting.length > 0 && <Card className="mt-4"><h2 className="text-lg font-semibold">Waiting in your folder</h2><ul className="mt-1 divide-y divide-line">{waiting.map((w) => (
+        <li key={w.id} className="flex items-center gap-3 py-3"><div className="min-w-0 flex-1"><p className="truncate font-medium">{w.filename}</p><p className="text-[15px] text-ink-2">{w.reason}</p></div>{w.canReview && <Button look="solid" size="sm" disabled={busy} onClick={() => void review(w.id)}>Check it</Button>}</li>
+      ))}</ul></Card>}
+      {inbox && !inbox.problem && <p className="mt-3 text-[15px] text-ink-2">Files saved to your bank file folder come in by themselves.{inbox.last && ` Last one: ${inbox.last.filename}, ${inbox.last.added === null ? 'skipped' : `${inbox.last.added} added`}.`}</p>}
 
       {files.map((f, i) => {
         const p = f.preview
@@ -88,7 +110,7 @@ export function Import() {
                 </div>
               </details>
             </>}
-            <div className="mt-5 flex gap-2">{p && <Button look="solid" disabled={busy || p.newRows === 0} onClick={() => void save(i)}>{p.newRows ? `Add ${p.newRows}` : 'Nothing new to add'}</Button>}<Button onClick={() => drop(i)}>{p ? 'Skip this file' : 'Dismiss'}</Button></div>
+            <div className="mt-5 flex gap-2">{p && <Button look="solid" disabled={busy || p.newRows === 0} onClick={() => void save(i)}>{p.newRows ? `Add ${p.newRows}` : 'Nothing new to add'}</Button>}<Button onClick={() => void drop(i)}>{p ? 'Skip this file' : 'Dismiss'}</Button></div>
           </Card>
         )
       })}

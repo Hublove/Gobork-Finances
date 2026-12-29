@@ -36,7 +36,7 @@ function Shell() {
   const { data, mode, setMode, renewals, today } = useApp()
   const [page, setPage] = useState(fromHash)
   useEffect(() => { const go = () => { setPage(fromHash()); window.scrollTo(0, 0) }; window.addEventListener('hashchange', go); return () => window.removeEventListener('hashchange', go) }, [])
-  const badges: Partial<Record<PageId, number>> = { renewals: renewalAlerts(renewals, data.dismissedAlerts, today).length, sorting: data.suggestions.length }
+  const badges: Partial<Record<PageId, number>> = { renewals: renewalAlerts(renewals, data.dismissedAlerts, today).length, sorting: data.suggestions.length, import: data.inbox?.waiting.length }
   const Page = PAGES.find((p) => p.id === page)!.page
   const empty = page === 'dashboard' && !data.transactions.length
   return (

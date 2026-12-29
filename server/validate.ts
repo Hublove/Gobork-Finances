@@ -28,6 +28,7 @@ const list = (v: unknown, what: string, max: number) => {
 export function readPlan(v: unknown): Plan {
   const p = obj(v, 'Plan')
   const loan = obj(p.loan, 'Loan')
+  if (loan.asOf != null && !isDate(loan.asOf)) throw new Invalid('The loan balance date is not valid')
   return {
     weeklyPayCents: maybe(p.weeklyPayCents, 'Pay'),
     payday: Math.round(num(p.payday, 'Payday', 0, 6)),
@@ -36,7 +37,7 @@ export function readPlan(v: unknown): Plan {
       const o = obj(b, 'Bill')
       return { id: str(o.id, 'Bill id'), name: str(o.name, 'Bill name'), amountCents: num(o.amountCents, 'Bill amount'), cadence: one(o.cadence, ['weekly', 'biweekly', 'monthly', 'yearly'], 'How often'), match: str(o.match, 'Match text') }
     }),
-    loan: { balanceCents: maybe(loan.balanceCents, 'Loan balance'), ratePct: maybe(loan.ratePct, 'Interest rate', 100), monthlyPaymentCents: maybe(loan.monthlyPaymentCents, 'Loan payment') },
+    loan: { balanceCents: maybe(loan.balanceCents, 'Loan balance'), ratePct: maybe(loan.ratePct, 'Interest rate', 100), monthlyPaymentCents: maybe(loan.monthlyPaymentCents, 'Loan payment'), asOf: (loan.asOf as string | null | undefined) ?? null, match: str(loan.match ?? '', 'Loan statement text', 100).trim() },
   }
 }
 

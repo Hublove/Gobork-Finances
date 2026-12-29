@@ -125,14 +125,22 @@ export interface Plan {
   payday: number
   weeklySavingsCents: number
   bills: Bill[]
-  loan: { balanceCents: number | null; ratePct: number | null; monthlyPaymentCents: number | null }
+  loan: {
+    /** The balance on the day in asOf. Payments after that day come off it. */
+    balanceCents: number | null
+    asOf: string | null
+    ratePct: number | null
+    monthlyPaymentCents: number | null
+    /** Payments containing this text are for this loan. Empty means everything under Loan payments. */
+    match: string
+  }
 }
 export const EMPTY_PLAN: Plan = {
   weeklyPayCents: null,
   payday: 4,
   weeklySavingsCents: 0,
   bills: [],
-  loan: { balanceCents: null, ratePct: null, monthlyPaymentCents: null },
+  loan: { balanceCents: null, asOf: null, ratePct: null, monthlyPaymentCents: null, match: '' },
 }
 
 export interface ImportRecord {
@@ -203,6 +211,15 @@ export interface Snapshot {
   imports: ImportRecord[]
   plan: Plan
   widgets: Widget[]
+  /** The folder on the server that bank files import from. Null when there isn't one. */
+  inbox: InboxState | null
+}
+
+export interface InboxDone { filename: string; at: string; /** Null when it was skipped. */ added: number | null }
+export interface InboxState {
+  problem: string | null
+  waiting: { id: string; filename: string; reason: string; canReview: boolean }[]
+  last: InboxDone | null
 }
 
 export type DateOrder = 'mdy' | 'dmy'
