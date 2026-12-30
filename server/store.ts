@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto'
 import Database from 'better-sqlite3'
 import { starterWidgets, fitWidget } from '../shared/starter.ts'
 import { applyRules } from '../shared/rules.ts'
-import { EMPTY_PLAN, FIXED_CATEGORIES, STARTER_CATEGORIES, type Account, type Category, type Decision, type ImportOptions, type ImportPreview, type ImportRecord, type Plan, type RenewalMark, type Rule, type RuleResult, type Snapshot, type Source, type Suggestion, type Tag, type Txn, type TxnTag, type Widget } from '../shared/types.ts'
+import { EMPTY_PLAN, FIXED_CATEGORIES, STARTER_CATEGORIES, type Account, type Category, type DateOrder, type Decision, type ImportOptions, type ImportPreview, type ImportRecord, type InboxDone, type Plan, type RenewalMark, type Rule, type RuleResult, type Snapshot, type Source, type Suggestion, type Tag, type Txn, type TxnTag, type Widget } from '../shared/types.ts'
 import { findTransferPairs, guessCategory, merchantName } from './categorize.ts'
 import { parseBankCsv, type ParsedFile } from './parse.ts'
 import { Invalid } from './validate.ts'
@@ -78,7 +78,10 @@ export class Store {
   private saveSetting(key: string, value: unknown) {
     this.db.prepare('INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value').run(key, JSON.stringify(value))
   }
-  plan = (): Plan => ({ ...EMPTY_PLAN, ...this.setting<Partial<Plan>>('plan', {}) })
+  plan = (): Plan => {
+    const saved = this.setting<Partial<Plan>>('plan', {})
+    return { ...EMPTY_PLAN, ...saved, loan: { ...EMPTY_PLAN.loan, ...saved.loan } }
+  }
   savePlan = (plan: Plan) => this.saveSetting('plan', plan)
   widgets = (): Widget[] => this.setting('widgets', starterWidgets())
   saveWidgets = (widgets: Widget[]) => this.saveSetting('widgets', widgets.map(fitWidget))
@@ -109,7 +112,7 @@ export class Store {
   }
   imports = () => this.db.prepare(`SELECT i.id, i.account_id AS accountId, i.filename, i.created_at AS createdAt,
       (SELECT COUNT(*) FROM transactions WHERE import_id = i.id) AS rows FROM imports i ORDER BY i.id DESC`).all() as ImportRecord[]
-  snapshot = (): Snapshot => ({ accounts: this.accounts(), categories: this.categories(), tags: this.tags(), rules: this.rules(), suggestions: this.suggestions(), lastChange: this.lastChange(), renewals: this.renewals(), dismissedAlerts: this.dismissedAlerts(), transactions: this.transactions(), imports: this.imports(), plan: this.plan(), widgets: this.widgets() })
+  snapshot = (): Omit<Snapshot, 'inbox'> => ({ accounts: this.accounts(), categories: this.categories(), tags: this.tags(), rules: this.rules(), suggestions: this.suggestions(), lastChange: this.lastChange(), renewals: this.renewals(), dismissedAlerts: this.dismissedAlerts(), transactions: this.transactions(), imports: this.imports(), plan: this.plan(), widgets: this.widgets() })
 
   /**
    * Brings every transaction in line with the saved rules, the built-in guesses and transfer matching.
@@ -297,10 +300,28 @@ export class Store {
       const prints = fingerprints(parsed.rows)
       let added = 0
       parsed.rows.forEach((r, i) => { added += insert.run(id, importId, r.date, r.description, merchantName(r.description), r.amountCents, prints[i]).changes })
+      // Someone has seen these dates, or the file proved them, so the next ambiguous file from this account can be read the same way.
+      if (parsed.dateOrder) this.saveSetting('dateOrders', { ...this.setting('dateOrders', {}), [this.accountKey(id)]: parsed.dateOrder })
       this.reapply()
       return { added, duplicates: parsed.rows.length - added, accountId: id }
     })()
   }
+
+  private accountKey = (id: number) => this.db.prepare('SELECT key FROM accounts WHERE id = ?').pluck().get(id) as string
+  knownDateOrder = (account: number): DateOrder | null => this.setting<Record<string, DateOrder>>('dateOrders', {})[this.accountKey(account)] ?? null
+  /** Another account whose files look the same as this one's. */
+  hasTwin(account: number) {
+    const base = (key: string) => key.split('#')[0]
+    const key = base(this.accountKey(account))
+    return this.accounts().some((a) => a.id !== account && base(a.key) === key)
+  }
+  hasBetween = (account: number, from: string, to: string) => !!this.db.prepare('SELECT 1 FROM transactions WHERE account_id = ? AND date BETWEEN ? AND ?').get(account, from, to)
+
+  // Files from the folder that are finished with, by their contents.
+  private inboxFiles = () => this.setting<Record<string, InboxDone>>('inbox', {})
+  inboxSeen = (id: string) => id in this.inboxFiles()
+  inboxDone = (id: string, done: InboxDone) => this.saveSetting('inbox', { ...this.inboxFiles(), [id]: done })
+  inboxLast = (): InboxDone | null => Object.values(this.inboxFiles()).sort((a, b) => b.at.localeCompare(a.at))[0] ?? null
 
   /** Undo an import. An account with nothing left in it goes too, so a wrong guess can be started over. */
   deleteImport(id: number) {

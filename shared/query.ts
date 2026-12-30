@@ -1,5 +1,5 @@
-import { addDays, addMonths, daysBetween, monthStart, weekStart } from './dates.ts'
-import { isSpendCategory, type Bill, type Cadence, type Category, type Plan, type Query, type Snapshot, type Txn } from './types.ts'
+import { addDays, addMonths, daysBetween, localDate, monthStart, weekStart } from './dates.ts'
+import { isSpendCategory, type Account, type Bill, type Cadence, type Category, type Plan, type Query, type Snapshot, type Txn } from './types.ts'
 
 export const DEFAULT_QUERY: Query = {
   measure: 'spent', range: 'this-week', from: null, to: null, accounts: [], categories: [], tags: [],
@@ -155,11 +155,40 @@ export function payWeek(txns: Txn[], plan: Plan, today: string): PayWeek {
 }
 
 /** Months until a loan is paid off. Null when figures are missing, Infinity when the payment doesn't cover interest. */
-export function monthsToPayOff({ balanceCents, ratePct, monthlyPaymentCents }: Plan['loan']): number | null {
+export function monthsToPayOff({ balanceCents, ratePct, monthlyPaymentCents }: Pick<Plan['loan'], 'balanceCents' | 'ratePct' | 'monthlyPaymentCents'>): number | null {
   if (balanceCents === null || ratePct === null || !monthlyPaymentCents) return null
   if (balanceCents <= 0) return 0
   const r = ratePct / 1200
   if (r === 0) return Math.ceil(balanceCents / monthlyPaymentCents)
   if (monthlyPaymentCents <= balanceCents * r) return Infinity
   return Math.ceil(-Math.log(1 - (r * balanceCents) / monthlyPaymentCents) / Math.log(1 + r))
+}
+
+/** What is owed today: the balance that was typed in, plus daily interest, minus the payments since. */
+export function loanNow(txns: Txn[], loan: Plan['loan'], today: string): { cents: number; paidCents: number; payments: number } | null {
+  if (loan.balanceCents === null) return null
+  if (!loan.asOf) return { cents: loan.balanceCents, paidCents: 0, payments: 0 }
+  const text = loan.match.trim().toLowerCase()
+  const paid = txns
+    .filter((t) => t.date > loan.asOf! && t.date <= today && (text ? t.description.toLowerCase().includes(text) || t.merchant.toLowerCase().includes(text) : t.category === 'loan'))
+    .sort((a, b) => a.date.localeCompare(b.date))
+  let principal = loan.balanceCents
+  let interest = 0
+  let from = loan.asOf
+  const accrue = (to: string) => { interest += (Math.max(0, principal) * (loan.ratePct ?? 0) * Math.max(0, daysBetween(from, to))) / 36_500; from = to }
+  for (const t of paid) {
+    accrue(t.date)
+    // Payments cover interest first. A returned payment is money in, and goes back on.
+    const toInterest = Math.min(interest, Math.max(0, -t.amountCents))
+    interest -= toInterest
+    principal -= -t.amountCents - toInterest
+  }
+  accrue(today)
+  return { cents: Math.max(0, Math.round(principal + interest)), paidCents: -paid.reduce((s, t) => s + t.amountCents, 0) || 0, payments: paid.filter((t) => t.amountCents < 0).length }
+}
+
+/** Accounts with no file since the latest payday. New files are asked for once a week. */
+export function filesDue(accounts: Account[], payday: number, today: string): { since: string; accounts: Account[] } {
+  const since = weekStart(today, payday)
+  return { since, accounts: accounts.filter((a) => !a.lastImportAt || localDate(a.lastImportAt) < since) }
 }

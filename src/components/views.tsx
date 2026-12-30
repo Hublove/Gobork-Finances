@@ -1,7 +1,7 @@
 import { useMemo, type ReactNode } from 'react'
 import { Bar, BarChart, CartesianGrid, Cell, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { addDays, daysBetween, fmtDate, weekday } from '../../shared/dates.ts'
-import { budgets, group, measure, monthsToPayOff, overTime, payWeek, previousRange, resolveRange, select, type Slice } from '../../shared/query.ts'
+import { budgets, group, measure, loanNow, monthsToPayOff, overTime, payWeek, previousRange, resolveRange, select, type Slice } from '../../shared/query.ts'
 import { activeRenewals } from '../../shared/renewals.ts'
 import type { Widget } from '../../shared/types.ts'
 import { colorVar, money, plural, round } from '../format.ts'
@@ -288,13 +288,14 @@ export function LoanView() {
   const { data, today } = useApp()
   const [ref, { width, height }] = useSize<HTMLDivElement>()
   const { loan } = data.plan
-  const months = monthsToPayOff(loan)
-  if (loan.balanceCents === null) return <div ref={ref} className="flex h-full"><Nothing><a className="font-semibold text-accent underline underline-offset-4" href="#plan">Add your loan</a></Nothing></div>
+  const now = loanNow(data.transactions, loan, today)
+  const months = monthsToPayOff({ ...loan, balanceCents: now?.cents ?? null })
+  if (!now) return <div ref={ref} className="flex h-full"><Nothing><a className="font-semibold text-accent underline underline-offset-4" href="#plan">Add your loan</a></Nothing></div>
   const done = months !== null && Number.isFinite(months) ? fmtDate(`${Number(today.slice(0, 4)) + Math.floor((Number(today.slice(5, 7)) - 1 + months) / 12)}-${String(((Number(today.slice(5, 7)) - 1 + months) % 12) + 1).padStart(2, '0')}-01`, { month: 'short', year: 'numeric' }) : null
   return (
     <div ref={ref} className="flex h-full flex-col justify-end">
-      <p className="font-semibold leading-none tracking-tight" style={{ fontSize: Math.max(22, Math.min(width / 5, height * 0.5, 56)) }}>{round(loan.balanceCents)}</p>
-      {height > 48 && <p className="mt-1.5 truncate text-[13px] text-ink-2">{months === Infinity ? "Payment doesn't cover the interest" : done ? `Paid off around ${done}` : 'Add rate and payment for a finish date'}</p>}
+      <p className="font-semibold leading-none tracking-tight" style={{ fontSize: Math.max(22, Math.min(width / 5, height * 0.5, 56)) }}>{round(now.cents)}</p>
+      {height > 48 && <p className="mt-1.5 truncate text-[13px] text-ink-2">{now.cents === 0 ? 'Paid off' : months === Infinity ? "Payment doesn't cover the interest" : done ? `Paid off around ${done}` : 'Add rate and payment for a finish date'}</p>}
     </div>
   )
 }

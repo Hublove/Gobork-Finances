@@ -1,11 +1,11 @@
 import { Download, Plus, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import { toast } from 'sonner'
-import { WEEKDAYS } from '../../shared/dates.ts'
-import { payWeek, weeklyCost } from '../../shared/query.ts'
+import { fmtDate, WEEKDAYS } from '../../shared/dates.ts'
+import { loanNow, payWeek, weeklyCost } from '../../shared/query.ts'
 import type { Bill, Cadence, Plan as PlanType } from '../../shared/types.ts'
 import { Button, Card, Field, Input, MoneyInput, PageTitle, Select } from '../components/ui.tsx'
-import { round } from '../format.ts'
+import { money, plural, round } from '../format.ts'
 import { useApp } from '../state.tsx'
 import { newId } from '../widgets.ts'
 
@@ -15,6 +15,7 @@ export function Plan() {
   const [rate, setRate] = useState(p.loan.ratePct?.toString() ?? '')
   const dirty = JSON.stringify(p) !== JSON.stringify(data.plan)
   const bill = (id: string, patch: Partial<Bill>) => setP((x) => ({ ...x, bills: x.bills.map((b) => (b.id === id ? { ...b, ...patch } : b)) }))
+  const owed = loanNow(data.transactions, p.loan, today)
   const week = payWeek([], p, today)
   const backup = async () => {
     try {
@@ -36,8 +37,11 @@ export function Plan() {
           <Field label="Put toward savings each week"><MoneyInput value={p.weeklySavingsCents || null} onValue={(v) => setP((x) => ({ ...x, weeklySavingsCents: v ?? 0 }))} /></Field>
         </Card></section>
         <section><h2 className="mb-3 text-xl font-semibold">Student loan</h2><Card className="space-y-4">
-          <Field label="Balance"><MoneyInput value={p.loan.balanceCents} onValue={(balanceCents) => setP((x) => ({ ...x, loan: { ...x.loan, balanceCents } }))} /></Field>
-          <div className="grid grid-cols-2 gap-3"><Field label="Monthly payment"><MoneyInput value={p.loan.monthlyPaymentCents} onValue={(monthlyPaymentCents) => setP((x) => ({ ...x, loan: { ...x.loan, monthlyPaymentCents } }))} /></Field><Field label="Interest rate (%)"><Input inputMode="decimal" value={rate} onChange={(e) => { setRate(e.target.value); const n = Number(e.target.value); setP({ ...p, loan: { ...p.loan, ratePct: e.target.value.trim() === '' || Number.isNaN(n) || n < 0 || n > 100 ? null : n } }) }} /></Field></div>
+          <div className="grid grid-cols-2 gap-3"><Field label="Balance"><MoneyInput value={p.loan.balanceCents} onValue={(balanceCents) => setP((x) => ({ ...x, loan: { ...x.loan, balanceCents, asOf: x.loan.asOf ?? today } }))} /></Field><Field label="Balance on"><Input type="date" max={today} value={p.loan.asOf ?? ''} onChange={(e) => setP({ ...p, loan: { ...p.loan, asOf: e.target.value || null } })} /></Field></div>
+          {p.loan.balanceCents !== data.plan.loan.balanceCents && p.loan.asOf && p.loan.asOf !== today && <div className="flex flex-wrap items-center gap-x-3 gap-y-2 text-[15px]"><p>Is this what you owe today?</p><Button size="sm" onClick={() => setP({ ...p, loan: { ...p.loan, asOf: today } })}>Yes, use today's date</Button></div>}
+          {owed && p.loan.asOf && <p className="rounded-xl bg-sunken p-3 text-[15px]"><span className="block text-lg font-semibold">{money(owed.cents)} left today</span>{plural(owed.payments, 'payment')} since {fmtDate(p.loan.asOf)}, {money(owed.paidCents)} in total</p>}
+          <div className="grid grid-cols-2 gap-3"><Field label="Monthly payment"><MoneyInput value={p.loan.monthlyPaymentCents} onValue={(monthlyPaymentCents) => setP((x) => ({ ...x, loan: { ...x.loan, monthlyPaymentCents } }))} /></Field><Field label="Interest rate (%)" hint="Federal loans are 0"><Input inputMode="decimal" value={rate} onChange={(e) => { setRate(e.target.value); const n = Number(e.target.value); setP({ ...p, loan: { ...p.loan, ratePct: e.target.value.trim() === '' || Number.isNaN(n) || n < 0 || n > 100 ? null : n } }) }} /></Field></div>
+          <Field label="On your statement it says" hint="Leave empty to count everything under Loan payments. Fill it in if you have another loan."><Input value={p.loan.match} maxLength={100} placeholder="Student loan" onChange={(e) => setP({ ...p, loan: { ...p.loan, match: e.target.value } })} /></Field>
         </Card></section>
         <section className="lg:col-span-2">
           <div className="flex items-center justify-between"><h2 className="text-xl font-semibold">Fixed bills</h2><Button size="sm" onClick={() => setP({ ...p, bills: [...p.bills, { id: newId(), name: '', amountCents: 0, cadence: 'monthly', match: '' }] })}><Plus size={16} />Add</Button></div>

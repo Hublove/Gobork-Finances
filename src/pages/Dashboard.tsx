@@ -2,7 +2,8 @@ import { Check, LayoutGrid, Plus, X } from 'lucide-react'
 import { AnimatePresence, motion } from 'motion/react'
 import { useEffect, useRef, useState } from 'react'
 import { toast } from 'sonner'
-import { daysBetween, fmtDate } from '../../shared/dates.ts'
+import { fmtDate } from '../../shared/dates.ts'
+import { filesDue } from '../../shared/query.ts'
 import { renewalAlerts, type Alert } from '../../shared/renewals.ts'
 import { starterWidgets } from '../../shared/starter.ts'
 import type { Widget } from '../../shared/types.ts'
@@ -23,14 +24,24 @@ const say = ({ kind, renewal: r }: Alert, today: string) => ({
 }[kind])
 
 function Alerts() {
-  const { renewals, data, today, change } = useApp()
+  const { renewals, data, today, change, mode } = useApp()
   const alerts = renewalAlerts(renewals, data.dismissedAlerts, today)
+  const due = filesDue(data.accounts, data.plan.payday, today)
+  const dueId = `files:${due.since}`
+  const askFiles = mode === 'real' && due.accounts.length > 0 && !data.dismissedAlerts.includes(dueId)
+  const held = data.inbox?.waiting.length ?? 0
   const waiting = data.suggestions.length
   const strip = 'flex min-h-12 items-center gap-3 overflow-hidden rounded-2xl bg-surface py-1 pl-4 pr-1.5'
-  if (!alerts.length && !waiting) return null
+  if (!alerts.length && !waiting && !askFiles && !held) return null
   return (
     <div className="mb-3 grid grid-cols-1 gap-2 lg:grid-cols-2" role="region" aria-label="Alerts">
       <AnimatePresence initial={false}>
+        {askFiles && <motion.div key={dueId} layout exit={{ opacity: 0 }} className={strip}>
+          <span aria-hidden className="h-6 w-1.5 shrink-0 rounded-full bg-accent" />
+          <a href="#import" className="min-w-0 flex-1 text-[15px] font-medium leading-snug hover:underline">Time for this week's bank files: {new Intl.ListFormat('en-CA').format(due.accounts.map((a) => a.name))}.</a>
+          <Button look="ghost" size="icon" aria-label="Skip this week" onClick={() => void change('POST', '/alerts/dismiss', { id: dueId })}><X size={18} /></Button>
+        </motion.div>}
+        {held > 0 && <motion.div key="held" layout className={strip}><span aria-hidden className="h-6 w-1.5 shrink-0 rounded-full" style={{ background: 'var(--warning)' }} /><a href="#import" className="flex-1 text-[15px] font-medium leading-snug hover:underline">{plural(held, 'bank file')} {held === 1 ? 'needs' : 'need'} a quick check.</a></motion.div>}
         {alerts.slice(0, 4).map((a, i) => (
           <motion.div key={a.id} layout exit={{ opacity: 0 }} className={cn(strip, i > 0 && 'max-md:hidden')}>
             <span aria-hidden className="h-6 w-1.5 shrink-0 rounded-full" style={{ background: a.kind === 'back' ? 'var(--critical)' : a.kind === 'price' ? 'var(--warning)' : 'var(--accent)' }} />
@@ -83,7 +94,6 @@ export function Dashboard() {
     else if (w.view === 'loan') location.hash = 'plan'
     else setOpen(w)
   }
-  const stale = data.accounts.map((a) => ({ a, days: a.lastImportAt ? daysBetween(a.lastImportAt.slice(0, 10), today) : 99 })).filter((x) => x.days >= 7)
 
   return (
     <>
@@ -94,7 +104,6 @@ export function Dashboard() {
         </div>
       }>{fmtDate(today, { weekday: 'long', month: 'long', day: 'numeric' })}</PageTitle>
       {editing ? <p className="-mt-2 mb-4 text-[15px] text-ink-2"><span className="pointer-coarse:hidden">Drag to move. Pull the corner to resize. With a keyboard, use the arrows, and hold Shift to resize.</span><span className="hidden pointer-coarse:inline">Drag by the dots. Pull the corner to resize. Other screen sizes keep their own layout.</span></p> : <Alerts />}
-      {!editing && stale.length > 0 && <p className="mb-3 text-[15px] text-ink-2">{stale.map((x) => x.a.name).join(' and ')} {stale.length === 1 ? "hasn't" : "haven't"} been updated in over a week. <a href="#import" className="font-semibold text-accent underline underline-offset-4">Import now</a></p>}
 
       <div ref={area}>{data.widgets.length ? <Grid editing={editing} onOpen={openWidget} onConfigure={(w) => setConfig({ w, isNew: false })} onCopy={copy} onRemove={remove} /> : (
         <div className="rounded-[18px] bg-surface p-10 text-center"><h2 className="text-xl font-semibold">Your dashboard is empty</h2><div className="mt-5 flex justify-center gap-2"><Button look="solid" onClick={() => setAdding(true)}><Plus size={18} />Add a component</Button><Button onClick={() => setWidgets(starterWidgets())}>Use the starter layout</Button></div></div>

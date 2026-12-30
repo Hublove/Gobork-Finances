@@ -2,12 +2,13 @@ import { Hono } from 'hono'
 import { bodyLimit } from 'hono/body-limit'
 import { secureHeaders } from 'hono/secure-headers'
 import type { ImportOptions } from '../shared/types.ts'
+import type { Inbox } from './inbox.ts'
 import { ParseError } from './parse.ts'
 import { sampleStore } from './sample.ts'
 import type { Store } from './store.ts'
 import { Invalid, readAlertId, readCategory, readPlan, readRenewal, readReview, readRule, readTagName, readWidgets } from './validate.ts'
 
-export function createApp(real: Store) {
+export function createApp(real: Store, inbox: Inbox | null = null) {
   const app = new Hono()
   let sample: Store | null = null
 
@@ -47,10 +48,19 @@ export function createApp(real: Store) {
   app.get('/api/health', (c) => c.json({ ok: true }))
   app.get('/api/snapshot', (c) => {
     if (c.req.header('x-finances') === 'sample' && c.req.query('fresh')) sample = null
-    return c.json(store(c.req.header('x-finances')).snapshot())
+    const sampling = c.req.header('x-finances') === 'sample'
+    return c.json({ ...store(c.req.header('x-finances')).snapshot(), inbox: sampling ? null : (inbox?.state() ?? null) })
   })
   app.post('/api/import/preview', async (c) => c.json(store(c.req.header('x-finances')).preview(await importOptions(c.req.json()))))
   app.post('/api/import', async (c) => c.json(store(c.req.header('x-finances')).import(await importOptions(c.req.json()))))
+  app.get('/api/inbox/:id', (c) => {
+    const file = inbox?.read(c.req.param('id'))
+    return file ? c.json(file) : c.json({ error: 'That file is no longer waiting. Reload the page.' }, 404)
+  })
+  app.post('/api/inbox/:id/done', async (c) => {
+    const { added } = ((await c.req.json()) ?? {}) as { added?: unknown }
+    return inbox?.settle(c.req.param('id'), typeof added === 'number' ? added : null) ? c.json({ ok: true }) : c.json({ error: 'That file is no longer waiting. Reload the page.' }, 404)
+  })
   app.delete('/api/imports/:id', (c) => { store(c.req.header('x-finances')).deleteImport(Number(c.req.param('id'))); return c.json({ ok: true }) })
   app.patch('/api/transactions/:id', async (c) => {
     const s = store(c.req.header('x-finances'))

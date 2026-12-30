@@ -5,6 +5,7 @@ dist/
 
 # Money stuff never goes in git: bank exports, the database, and backups.
 data/
+bank-files/
 *.csv
 *.CSV
 *.xls
