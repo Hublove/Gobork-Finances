@@ -1,4 +1,4 @@
-import { Check, FileUp, LayoutGrid, ListChecks, Plus, RefreshCw, TriangleAlert, X } from 'lucide-react'
+import { Check, Clock, FileUp, LayoutGrid, ListChecks, OctagonAlert, Plus, RefreshCw, Sparkles, TriangleAlert, X } from 'lucide-react'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { toast } from 'sonner'
 import { fmtDate } from '../../shared/dates.ts'
@@ -8,7 +8,7 @@ import { starterWidgets } from '../../shared/starter.ts'
 import type { Txn, Widget } from '../../shared/types.ts'
 import { Grid } from '../components/Grid.tsx'
 import { TxnList } from '../components/Txns.tsx'
-import { Button, cn, PageTitle, Sheet } from '../components/ui.tsx'
+import { Button, cn, PageTitle, Sheet, Sign } from '../components/ui.tsx'
 import { useQuery, when } from '../components/views.tsx'
 import { WorthDetails } from '../components/Worth.tsx'
 import { AddSheet, ConfigSheet } from '../components/WidgetSheet.tsx'
@@ -45,12 +45,12 @@ function Alerts() {
   // One list, most urgent first. Only a problem gets a colour.
   const rows: { id: string; el: ReactNode }[] = [
     ...alerts.map((a) => ({ id: a.id, el: <>
-      {a.kind === 'back' || a.kind === 'price' ? <TriangleAlert aria-hidden size={17} className="shrink-0" style={{ color: a.kind === 'back' ? 'var(--critical)' : 'var(--warning)' }} /> : <RefreshCw aria-hidden size={17} className="shrink-0 text-ink-2" />}
+      <Sign {...({ back: { icon: OctagonAlert, tone: 'stop' }, price: { icon: TriangleAlert, tone: 'caution' }, soon: { icon: Clock, tone: 'caution' }, new: { icon: RefreshCw, tone: 'ask' } } as const)[a.kind]} />
       <a href="#renewals" className={link}>{say(a, today)}</a>
       <Button look="ghost" size="icon" aria-label={`Dismiss: ${say(a, today)}`} onClick={() => void dismiss(a.id, 'Alert')}><X size={17} /></Button></> })),
-    ...(held > 0 ? [{ id: 'held', el: <><FileUp aria-hidden size={17} className="shrink-0 text-ink-2" /><a href="#import" className={link}>{plural(held, 'bank file')} {held === 1 ? 'needs' : 'need'} a quick check.</a></> }] : []),
-    ...(waiting > 0 ? [{ id: 'check', el: <><ListChecks aria-hidden size={17} className="shrink-0 text-ink-2" /><a href="#sorting" className={link}>{plural(waiting, 'purchase')} you changed by hand now {waiting === 1 ? 'matches' : 'match'} a rule. Check {waiting === 1 ? 'it' : 'them'}.</a></> }] : []),
-    ...(askFiles ? [{ id: dueId, el: <><FileUp aria-hidden size={17} className="shrink-0 text-ink-2" />
+    ...(held > 0 ? [{ id: 'held', el: <><Sign icon={FileUp} tone="ask" /><a href="#import" className={link}>{plural(held, 'bank file')} {held === 1 ? 'needs' : 'need'} a quick check.</a></> }] : []),
+    ...(waiting > 0 ? [{ id: 'check', el: <><Sign icon={ListChecks} tone="ask" /><a href="#sorting" className={link}>{plural(waiting, 'purchase')} you changed by hand now {waiting === 1 ? 'matches' : 'match'} a rule. Check {waiting === 1 ? 'it' : 'them'}.</a></> }] : []),
+    ...(askFiles ? [{ id: dueId, el: <><Sign icon={FileUp} tone="ask" />
       <a href="#import" className={link}>Time for this week's bank files: {new Intl.ListFormat('en-CA').format(due.accounts.map((a) => a.name))}.</a>
       <Button look="ghost" size="icon" aria-label="Skip this week" onClick={() => void dismiss(dueId, 'Reminder')}><X size={17} /></Button></> }] : []),
   ]
@@ -58,12 +58,12 @@ function Alerts() {
   if (news?.files) rows.unshift({ id: 'news', el: sure ? <>
     <p className="min-w-0 flex-1 text-[15px] leading-snug">Take out {news.added === 1 ? 'this transaction' : `these ${news.added} transactions`}?{news.touched > 0 && ` You changed ${news.touched} by hand, and that goes too.`}</p>
     <Button size="sm" look="bad" onClick={() => void answerNews(true)}>Take out</Button><Button size="sm" onClick={() => setSure(false)}>Keep</Button></> : <>
-    <FileUp aria-hidden size={17} className="shrink-0 text-ink-2" /><a href="#import" className={link}>{plural(news.files, 'bank file')} came in, {news.added} new.</a>
+    <Sign icon={Sparkles} tone="auto" /><a href="#import" className={link}>{plural(news.files, 'bank file')} came in, {news.added} new.</a>
     <Button size="sm" look="ghost" className="text-accent" onClick={() => setSure(true)}>Undo</Button>
     <Button look="ghost" size="icon" aria-label="Got it" onClick={() => void answerNews(false)}><X size={17} /></Button></> })
   const shown = all || rows.length <= 2 ? rows : rows.slice(0, 1)
   return (
-    <ul className="mb-4 divide-y divide-line rounded-card border border-line bg-surface" aria-label="Alerts">
+    <ul className="mb-4 rules rounded-card border border-line bg-surface" aria-label="Alerts">
       {shown.map((r) => <li key={r.id} className={line}>{r.el}</li>)}
       {shown.length < rows.length && <li><button type="button" className="min-h-10 w-full rounded-b-card px-4 text-left text-sm font-medium text-accent hover:bg-sunken pointer-coarse:min-h-11" onClick={() => setAll(true)}>Show {rows.length - shown.length} more</button></li>}
     </ul>

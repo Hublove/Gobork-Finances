@@ -5,7 +5,7 @@ import { subscriptions } from '../../shared/renewals.ts'
 import type { Txn, Widget } from '../../shared/types.ts'
 import { colorVar, money, plural, round } from '../format.ts'
 import { useApp } from '../state.tsx'
-import { cn, Dot, useSize } from './ui.tsx'
+import { cn, Flag, useSize } from './ui.tsx'
 import { WorthView } from './Worth.tsx'
 
 const TimeChart = lazy(() => import('./TimeChart.tsx'))
@@ -78,12 +78,12 @@ export function SafeToSpend({ act }: { act?: Act }) {
     : p.state === 'fast' ? `Going a bit fast. ${round(p.perDay!)} a day gets you to ${nextPay}.`
     : `About ${round(p.perDay!)} a day until ${nextPay}.`
   return (
-    <div ref={ref} className={cn('flex h-full min-h-0', beside ? 'gap-8' : 'flex-col gap-3')}>
+    <div ref={ref} className={cn('flex h-full min-h-0', beside ? 'gap-6' : 'flex-col gap-3')} style={{ '--rule': 'var(--hero-track)' } as React.CSSProperties}>
       <div className={cn('flex flex-col justify-between gap-3', beside ? 'w-[46%] shrink-0' : !days && 'h-full')}>
         <div>
           <h2 className="text-sm font-semibold leading-tight">{act ? <button type="button" onClick={act.open}>{over ? 'Over this week' : 'Left to spend'}</button> : over ? 'Over this week' : 'Left to spend'}</h2>
           <p className="mt-2 font-semibold leading-none tracking-[-0.03em]" style={{ fontSize: Math.max(28, big), color: over ? tone : undefined }}>{round(Math.abs(p.left))}</p>
-          {!compact && <p className="mt-2.5 text-[15px] leading-snug" style={{ color: 'var(--hero-ink-2)' }}>{say}{blown > 0 && <span className="block font-medium" style={{ color: 'var(--hero-warn)' }}>{plural(blown, 'budget')} {blown === 1 ? 'is' : 'are'} over.</span>}</p>}
+          {!compact && <p className="mt-2.5 text-[15px] leading-snug" style={{ color: 'var(--hero-ink-2)' }}>{say}{blown > 0 && <span className="block font-medium" style={{ color: 'var(--hero-bad)' }}>{plural(blown, 'budget')} {blown === 1 ? 'is' : 'are'} over.</span>}</p>}
         </div>
         <div>
           <div className="h-1.5 overflow-hidden " style={{ background: 'var(--hero-track)' }}><div className="h-full  transition-[width] duration-500" style={{ width: `${share * 100}%`, background: tone }} /></div>
@@ -91,9 +91,9 @@ export function SafeToSpend({ act }: { act?: Act }) {
         </div>
       </div>
       {days && (
-        <div className="flex min-h-0 flex-1 items-end gap-2" role="img" aria-label={`Spent each day: ${p.days.filter((d) => d.date <= today).map((d) => `${fmtDate(d.date, { weekday: 'short' })} ${round(d.spent)}`).join(', ')}`}>
+        <div className={cn('rules-x flex min-h-0 flex-1 items-end', beside && '-my-1')} role="img" aria-label={`Spent each day: ${p.days.filter((d) => d.date <= today).map((d) => `${fmtDate(d.date, { weekday: 'short' })} ${round(d.spent)}`).join(', ')}`}>
           {p.days.map((d) => (
-            <div key={d.date} className="flex h-full min-w-0 flex-1 flex-col items-center justify-end gap-1.5" title={`${fmtDate(d.date, { weekday: 'long' })}: ${money(d.spent)}`}>
+            <div key={d.date} className="flex h-full min-w-0 flex-1 flex-col items-center justify-end gap-1.5 px-1" title={`${fmtDate(d.date, { weekday: 'long' })}: ${money(d.spent)}`}>
               <span className="text-[13px]" style={{ color: d.date === today ? 'var(--hero-ink)' : 'var(--hero-ink-2)' }}>{d.date <= today ? round(d.spent) : ''}</span>
               <span className="w-full max-w-9  transition-[height]" style={d.date > today
                 ? { height: 2, background: 'var(--hero-track)' }
@@ -119,14 +119,12 @@ export function NumberView({ w }: { w: Widget }) {
   const before = previousRange(w.query, range, today)
   const hasBefore = before && data.transactions.some((t) => t.date < before.from)
   const diff = hasBefore ? value - measure(select(data.transactions, w.query, before), w.query) : null
-  // More purchases isn't good or bad by itself. More money out is.
-  const tone = !diff || w.query.measure === 'count' ? 'text-ink-2' : (w.query.measure === 'spent' ? diff < 0 : diff > 0) ? 'text-good' : 'text-bad'
   const text = show(w, value)
   return (
     <div ref={ref} className="flex h-full flex-col justify-end">
       <p className="font-semibold leading-none tracking-[-0.035em]" style={{ fontSize: Math.max(24, Math.min((width / text.length) * 1.6, height * 0.5, 44)) }}>{text}</p>
       {diff !== null && height > 58 && (
-        <p className={cn('mt-1.5 line-clamp-2 text-[13px] font-medium leading-tight', tone)}>
+        <p className={cn('mt-1.5 line-clamp-2 text-[13px] leading-tight text-ink-2')}>
           {diff === 0 ? 'Same as ' : `${show(w, Math.abs(diff))} ${diff > 0 ? 'more' : w.query.measure === 'count' ? 'fewer' : 'less'} than `}{BEFORE[w.query.range]}
         </p>
       )}
@@ -153,7 +151,7 @@ export function BarsView({ w, act }: { w: Widget; act?: Act }) {
       {!slices.length && (w.query.groupBy === 'tag' ? <Nothing>No tagged purchases for these filters.</Nothing> : <Nothing />)}
       {top.map((s) => (
         <Piece key={s.key} style={{ height: row }} className={cn('flex w-full shrink-0 flex-col justify-center gap-1 rounded-control text-left', act && 'hover:bg-sunken')} label={`${s.label}: ${w.query.measure === 'count' ? s.value : money(s.value)}`} onPick={act && (() => act.pick(s.label, inGroups(txns, w.query, [s.key])))}>
-          <div className="flex w-full items-baseline justify-between gap-2 text-sm"><span className="flex min-w-0 items-center gap-2">{w.query.groupBy === 'category' && width > 160 && <span aria-hidden className="size-2.5 shrink-0 rounded-[1px]" style={{ background: color(s) }} />}<span className="truncate">{s.label}</span></span><span className={cn('font-semibold', width < 120 && 'hidden')}>{show(w, s.value)}</span></div>
+          <div className="flex w-full items-baseline justify-between gap-2 text-sm"><span className="flex min-w-0 items-center gap-2"><span className="truncate">{s.label}</span></span><span className={cn('font-semibold', width < 120 && 'hidden')}>{show(w, s.value)}</span></div>
           <div className="h-1.5 w-full  bg-sunken"><div className="h-full min-w-1  bg-accent transition-[width] duration-500" style={{ width: `${(Math.abs(s.value) / peak) * 100}%` }} /></div>
         </Piece>
       ))}
@@ -169,7 +167,7 @@ export function ShareView({ w, act }: { w: Widget; act?: Act }) {
   const slices = [...positive.slice(0, 5), ...(rest ? [{ key: '…', label: 'Everything else', value: rest }] : [])]
   const total = slices.reduce((n, s) => n + s.value, 0)
   // Without category colours, neighbours still need telling apart.
-  const paint = (s: Slice, i: number) => (s.key === '…' ? 'var(--c0)' : w.query.groupBy === 'category' && data.categories.some((c) => c.id === s.key) ? color(s) : colorVar(i + 1))
+  const paint = (s: Slice, i: number) => (s.key === '…' ? 'repeating-linear-gradient(135deg, var(--rest) 0 1px, var(--sunken) 1px 4px)' : w.query.groupBy === 'category' && data.categories.some((c) => c.id === s.key) ? color(s) : colorVar(i + 1))
   return (
     <div ref={ref} className="flex h-full min-h-0 flex-col gap-3 overflow-hidden">
       {!total ? <Nothing /> : <>
@@ -255,11 +253,10 @@ export function ListView({ w }: { w: Widget }) {
   const [ref, { width, height }] = useSize<HTMLDivElement>()
   const rows = (w.query.sort === 'biggest' ? [...txns].sort((a, b) => Math.abs(b.amountCents) - Math.abs(a.amountCents)) : txns).slice(0, Math.max(1, Math.floor(height / 44)))
   return (
-    <div ref={ref} className="flex h-full min-h-0 flex-col overflow-hidden">
+    <div ref={ref} className="flex h-full min-h-0 flex-col rules overflow-hidden">
       {!rows.length && <Nothing />}
       {rows.map((t) => (
         <div key={t.id} className="flex h-11 shrink-0 items-center gap-2.5 text-sm">
-          {width > 160 && <Dot color={category(t.category)?.color} />}
           <span className="min-w-0"><span className="block truncate font-medium leading-tight">{t.merchant}</span>{width > 160 && <span className="block truncate text-[13px] leading-tight text-ink-2">{fmtDate(t.date, { weekday: 'short', month: 'short', day: 'numeric' })}{width > 240 && `, ${category(t.category)?.name}`}</span>}</span>
           <span className={cn('ml-auto font-semibold', t.amountCents > 0 && 'text-good')}>{t.amountCents > 0 ? '+' : ''}{width > 200 ? money(Math.abs(t.amountCents)) : round(Math.abs(t.amountCents))}</span>
         </div>
@@ -282,12 +279,12 @@ export function BudgetsView({ w, act }: { w: Widget; act?: Act }) {
           label={`${b.category.name}: ${money(b.spent)} of ${money(b.budget)} this ${b.category.budgetPeriod === 'week' ? 'pay week' : 'month'}, ${b.state === 'over' ? `${round(-b.left)} over` : `${round(b.left)} left`}`}>
           <div className="flex w-full items-baseline justify-between gap-2 text-sm">
             <span className="truncate font-medium">{b.category.name}</span>
-            <span className={cn('whitespace-nowrap', b.state === 'over' ? 'font-semibold text-bad' : 'text-ink-2')}>{b.state === 'over' ? `${round(-b.left)} over` : `${round(b.left)} left`}{width > 250 && ` ${b.category.budgetPeriod === 'week' ? 'this week' : 'this month'}`}</span>
+            <span className={cn('whitespace-nowrap', b.state === 'over' ? 'font-semibold text-bad' : b.state === 'close' ? 'font-semibold text-flag-ink' : 'text-ink-2')}>{b.state === 'over' ? `${round(-b.left)} over` : `${b.state === 'close' ? 'Only ' : ''}${round(b.left)} left`}{width > 250 && ` ${b.category.budgetPeriod === 'week' ? 'this week' : 'this month'}`}</span>
           </div>
           {b.state === 'over'
             // The mark is the limit, so how far past it you are shows at a glance.
-            ? <div className="flex h-1.5 w-full gap-[3px]"><div className="h-full " style={{ width: `${(b.budget / b.spent) * 100}%`, background: 'color-mix(in oklab, var(--ink-2) 45%, var(--surface))' }} /><div className="h-full min-w-1.5 flex-1 " style={{ background: 'var(--critical)' }} /></div>
-            : <div className="h-1.5 w-full overflow-hidden  bg-sunken"><div className="h-full  transition-[width] duration-500" style={{ width: `${Math.max(0, (b.spent / b.budget) * 100)}%`, background: b.state === 'close' ? 'var(--warning)' : 'var(--accent)' }} /></div>}
+            ? <div className="flex h-1.5 w-full gap-[3px]"><div className="h-full " style={{ width: `${(b.budget / b.spent) * 100}%`, background: 'var(--rest)' }} /><div className="h-full min-w-1.5 flex-1 " style={{ background: 'var(--critical)' }} /></div>
+            : <div className="h-1.5 w-full overflow-hidden  bg-sunken"><div className="h-full  transition-[width] duration-500" style={{ width: `${Math.max(0, (b.spent / b.budget) * 100)}%`, background: b.state === 'close' ? 'var(--warning)' : 'var(--going)' }} /></div>}
         </Piece>
       ))}
     </div>
@@ -309,11 +306,11 @@ export function RenewalsView({ w }: { w: Widget }) {
     <div ref={ref} className="flex h-full min-h-0 flex-col overflow-hidden">
       {!live.length ? <Nothing>No subscriptions spotted yet.</Nothing> : <>
         <p className="flex h-10 shrink-0 items-baseline gap-1.5"><span className="text-2xl font-semibold leading-none tracking-tight">{round(total)}</span><span className="text-sm text-ink-2">a month{width > 200 && ' in subscriptions'}</span></p>
-        {width > 170 && rows > 0 && <div className="min-h-0 flex-1">{live.slice(0, rows).map((r) => (
+        {width > 170 && rows > 0 && <div className="rules min-h-0 flex-1">{live.slice(0, rows).map((r) => (
           <div key={r.key} className="flex h-10 items-center gap-2 text-sm">
             <span className="truncate font-medium">{r.name}</span>
-            {r.wasCents !== null ? <Flag>Price up</Flag> : r.isNew ? <Flag>New</Flag> : null}
-            <span className="ml-auto whitespace-nowrap text-ink-2">{when(r.nextDate, today)}</span>
+            {r.wasCents !== null ? <Flag tone="caution">Price up</Flag> : r.isNew ? <Flag>New</Flag> : null}
+            <span className="ml-auto whitespace-nowrap text-ink-2">{daysBetween(today, r.nextDate) <= 3 ? <Flag tone="caution">{when(r.nextDate, today)}</Flag> : when(r.nextDate, today)}</span>
             {width > 260 && <span className="w-16 shrink-0 text-right font-semibold">{money(r.amountCents)}</span>}
           </div>
         ))}</div>}
@@ -321,7 +318,6 @@ export function RenewalsView({ w }: { w: Widget }) {
     </div>
   )
 }
-export const Flag = ({ children }: { children: ReactNode }) => <span className="shrink-0 whitespace-nowrap rounded-control bg-flag px-1.5 py-0.5 text-xs font-semibold text-flag-ink">{children}</span>
 
 export function LoanView() {
   const { data, today } = useApp()
@@ -334,7 +330,7 @@ export function LoanView() {
   return (
     <div ref={ref} className="flex h-full flex-col justify-end">
       <p className="font-semibold leading-none tracking-tight" style={{ fontSize: Math.max(22, Math.min(width / 5, height * 0.5, 44)) }}>{round(now.cents)}</p>
-      {height > 48 && <p className="mt-1.5 truncate text-[13px] text-ink-2">{now.cents === 0 ? 'Paid off' : months === Infinity ? "Payment doesn't cover interest" : done ? `Done ${done}` : width > 200 ? 'Add rate and payment for a finish date' : 'No finish date yet'}</p>}
+      {height > 48 && <p className="mt-1.5 truncate text-[13px] text-ink-2">{now.cents === 0 ? <Flag tone="good">Paid off</Flag> : months === Infinity ? "Payment doesn't cover interest" : done ? `Done ${done}` : width > 200 ? 'Add rate and payment for a finish date' : 'No finish date yet'}</p>}
     </div>
   )
 }

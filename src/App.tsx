@@ -61,7 +61,7 @@ function Shell() {
   const empty = page === 'dashboard' && !data.transactions.length
   return (
     <>
-      {mode === 'sample' && <div className="flex min-h-11 flex-wrap items-center justify-center gap-x-4 border-b border-line bg-flag px-4 text-sm font-medium text-flag-ink">Sample data. None of this is yours.<Button size="sm" look="ghost" className="text-flag-ink underline underline-offset-4 hover:bg-transparent hover:text-flag-ink" onClick={() => setMode('real')}>Go to my data</Button></div>}
+      {mode === 'sample' && <div className="flex min-h-11 flex-wrap items-center justify-center gap-x-4 border-b border-line bg-sunken px-4 text-sm font-medium text-ink-2">Sample data. None of this is yours.<Button size="sm" look="ghost" className="text-ink underline underline-offset-4 hover:bg-transparent" onClick={() => setMode('real')}>Go to my data</Button></div>}
       <div className="lg:flex">
         {/* A bar along the bottom on a phone, across the top on a tablet, down the side on a computer. */}
         <nav aria-label="Pages" className="z-30 border-line bg-surface max-md:fixed max-md:inset-x-0 max-md:bottom-0 max-md:border-t max-md:pb-[env(safe-area-inset-bottom)] md:max-lg:border-b md:max-lg:px-5 lg:sticky lg:top-0 lg:flex lg:h-dvh lg:w-60 lg:shrink-0 lg:flex-col lg:border-r lg:p-3">

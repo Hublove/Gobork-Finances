@@ -5,7 +5,7 @@ import type { Widget } from '../../shared/types.ts'
 import { netWorth, scale, type WorthPart } from '../../shared/worth.ts'
 import { money, round, shortMoney } from '../format.ts'
 import { useApp } from '../state.tsx'
-import { Button, cn, Sheet, useSize } from './ui.tsx'
+import { Button, cn, Flag, Sheet, useSize } from './ui.tsx'
 import type { Act } from './views.tsx'
 
 export const WORTH_LINK = '#plan/worth'
@@ -56,7 +56,7 @@ function Line({ points, at, setAt, live, today }: { points: { date: string; valu
       {width > 0 && height > 20 && (
         <svg width={width} height={height} aria-hidden className="block">
           {side && s.ticks.map((t) => <g key={t}><line x1={left} x2={right} y1={y(t)} y2={y(t)} stroke={t === 0 ? 'var(--ink-2)' : 'var(--line)'} /><text x={left - 8} y={y(t)} dy="0.32em" textAnchor="end" fontSize={12} fill="var(--ink-2)">{shortMoney(t, s.step)}</text></g>)}
-          {dates && Array.from({ length: marks + 1 }, (_, n) => Math.round((n / marks) * last)).map((i, n) => <text key={i} x={x(i)} y={height - 5} textAnchor={n === 0 ? 'start' : n === marks ? 'end' : 'middle'} fontSize={12} fill="var(--ink-2)">{fmtDate(points[i]!.date, long ? { month: 'short', year: 'numeric' } : undefined)}</text>)}
+          {dates && Array.from({ length: marks + 1 }, (_, n) => Math.round((n / marks) * last)).map((i, n) => <g key={i}><line x1={x(i)} x2={x(i)} y1={TOP} y2={bottom} stroke="var(--line)" /><text x={x(i)} y={height - 5} textAnchor={n === 0 ? 'start' : n === marks ? 'end' : 'middle'} fontSize={12} fill="var(--ink-2)">{fmtDate(points[i]!.date, long ? { month: 'short', year: 'numeric' } : undefined)}</text></g>)}
           <path d={points.map((p, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)} ${y(p.value).toFixed(1)}`).join('')} fill="none" stroke="var(--accent)" strokeWidth={2} strokeLinejoin="round" />
           {at !== null && <line x1={x(at)} x2={x(at)} y1={TOP} y2={bottom} stroke="var(--ink-2)" />}
           <circle cx={x(shown)} cy={y(points[shown]!.value)} r={4} fill="var(--accent)" stroke="var(--surface)" strokeWidth={2} />
@@ -85,11 +85,11 @@ export function WorthView({ w, act }: { w: Widget; act?: Act }) {
         {height > 48 && <p className="mt-1.5 truncate text-[13px] text-ink-2">
           {at !== null ? dayName(point.date, today)
             : points.length === 1 ? 'The line grows from today'
-            : <><span className={cn('font-semibold', diff > 0 ? 'text-good' : diff < 0 && 'text-bad')}>{diff === 0 ? 'No change' : `${diff > 0 ? 'Up' : 'Down'} ${round(Math.abs(diff))}`}</span> since {since}</>}
+            : <><span className={cn('font-semibold', diff > 0 ? 'text-good' : 'text-ink')}>{diff === 0 ? 'No change' : `${diff > 0 ? 'Up' : 'Down'} ${round(Math.abs(diff))}`}</span> since {since}</>}
         </p>}
       </div>
       {chart && <Line points={points} at={at} setAt={setAt} live={!!act} today={today} />}
-      {missing.length > 0 && height >= 170 && <p className="shrink-0 truncate text-[13px] text-ink-2">Not counted yet: {act ? <a className={link} href={WORTH_LINK}>{names.format(missing)}</a> : names.format(missing)}</p>}
+      {missing.length > 0 && height >= 170 && <a href={act && WORTH_LINK} className="-my-2 flex min-h-11 shrink-0 items-center gap-2 text-[13px] text-ink-2"><Flag tone="ask">Add balance</Flag><span className="truncate">{names.format(missing)}</span></a>}
     </div>
   )
 }
@@ -100,8 +100,8 @@ function Parts({ title, parts }: { title: string; parts: WorthPart[] }) {
   const sign = parts[0]!.kind === 'owe' ? -1 : 1
   return (
     <section className="mb-6">
-      <h3 className="flex justify-between gap-3 border-b border-line pb-2 text-base font-semibold"><span>{title}</span><span>{money(sum * sign || 0)}</span></h3>
-      <ul>{[...parts].sort((a, b) => Math.abs(b.cents) - Math.abs(a.cents)).map((p) => <li key={p.key} className="flex min-h-11 items-center justify-between gap-3 text-[15px]"><span className="min-w-0 truncate">{p.name}</span><span className="font-medium">{money(p.cents * sign || 0)}</span></li>)}</ul>
+      <h3 className="flex justify-between gap-3 rule-b pb-2 text-base font-semibold"><span>{title}</span><span>{money(sum * sign || 0)}</span></h3>
+      <ul className="rules">{[...parts].sort((a, b) => Math.abs(b.cents) - Math.abs(a.cents)).map((p) => <li key={p.key} className="flex min-h-11 items-center justify-between gap-3 text-[15px]"><span className="min-w-0 truncate">{p.name}</span><span className="font-medium">{money(p.cents * sign || 0)}</span></li>)}</ul>
     </section>
   )
 }
@@ -117,8 +117,8 @@ export function WorthDetails({ w, title, onClose, onConfigure }: { w: Widget; ti
       {!parts.length && <p className="py-6 text-center text-ink-2">Add a balance for each account to start the line.</p>}
       <Parts title="What you own" parts={parts.filter((p) => p.kind === 'own')} />
       <Parts title="What you owe" parts={parts.filter((p) => p.kind === 'owe')} />
-      {parts.length > 0 && missing.length > 0 && <p className="mb-6 text-[15px] text-ink-2">Not counted yet: {names.format(missing)}.</p>}
-      {months.length > 1 && <table className="w-full text-[15px]"><caption className="border-b border-line pb-2 text-left text-base font-semibold">Month by month</caption><tbody>{months.map((p) => <tr key={p.date}><th scope="row" className="h-11 text-left font-normal">{p.date === today ? 'Today' : `End of ${fmtDate(p.date, { month: 'long', year: 'numeric' })}`}</th><td className="text-right font-medium">{money(p.value)}</td></tr>)}</tbody></table>}
+      {parts.length > 0 && missing.length > 0 && <p className="mb-6 flex flex-wrap items-center gap-2 text-[15px] text-ink-2"><Flag tone="ask">Balance needed</Flag>{names.format(missing)}</p>}
+      {months.length > 1 && <table className="w-full text-[15px]"><caption className="rule-b pb-2 text-left text-base font-semibold">Month by month</caption><tbody className="rules">{months.map((p) => <tr key={p.date}><th scope="row" className="h-11 text-left font-normal">{p.date === today ? 'Today' : `End of ${fmtDate(p.date, { month: 'long', year: 'numeric' })}`}</th><td className="text-right font-medium">{money(p.value)}</td></tr>)}</tbody></table>}
     </Sheet>
   )
 }

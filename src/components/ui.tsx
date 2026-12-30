@@ -1,6 +1,6 @@
 import { cva, type VariantProps } from 'class-variance-authority'
 import { clsx, type ClassValue } from 'clsx'
-import { Check, X } from 'lucide-react'
+import { Check, Sparkles, X, type LucideIcon } from 'lucide-react'
 import { Dialog } from 'radix-ui'
 import { useEffect, useId, useLayoutEffect, useRef, useState, type ComponentProps, type ReactNode } from 'react'
 import { twMerge } from 'tailwind-merge'
@@ -14,7 +14,7 @@ const button = cva('inline-flex min-h-10 pointer-coarse:min-h-11 items-center ju
     look: {
       solid: 'bg-accent text-on-accent hover:opacity-90',
       soft: 'border border-accent/35 bg-surface text-accent hover:bg-soft',
-      line: 'border border-line bg-surface text-ink hover:bg-sunken',
+      line: 'border border-edge bg-surface text-ink hover:bg-sunken',
       ghost: 'text-ink-2 hover:bg-sunken hover:text-ink',
       bad: 'text-bad hover:bg-bad/10',
     },
@@ -25,7 +25,7 @@ const button = cva('inline-flex min-h-10 pointer-coarse:min-h-11 items-center ju
 export const Button = ({ look, size, className, ...p }: ComponentProps<'button'> & VariantProps<typeof button>) => <button type="button" className={cn(button({ look, size }), className)} {...p} />
 
 // 16px on touch screens, because an iPhone zooms the page in on anything smaller.
-const field = 'min-h-10 w-full rounded-control border border-line bg-surface px-3 text-[15px] text-ink placeholder:text-ink-2 aria-invalid:border-bad pointer-coarse:min-h-11 pointer-coarse:text-base'
+const field = 'min-h-10 w-full rounded-control border border-edge bg-surface px-3 text-[15px] text-ink placeholder:text-ink-2 aria-invalid:border-bad pointer-coarse:min-h-11 pointer-coarse:text-base'
 export const Input = ({ className, ...p }: ComponentProps<'input'>) => <input className={cn(field, className)} {...p} />
 export const Select = ({ className, ...p }: ComponentProps<'select'>) => <select className={cn(field, 'pr-8', className)} {...p} />
 export const Field = ({ label, hint, children, className }: { label: string; hint?: string; children: ReactNode; className?: string }) => (
@@ -66,7 +66,13 @@ export function hasMistake(button: HTMLElement): boolean {
 
 export const Card = ({ className, ...p }: ComponentProps<'section'>) => <section className={cn('rounded-card border border-line bg-surface p-5', className)} {...p} />
 export const Dot = ({ color }: { color: number | null | undefined }) => <span aria-hidden className="inline-block size-2.5 shrink-0 rounded-[1px]" style={{ background: colorVar(color) }} />
-export const TagPill = ({ children, className }: { children: ReactNode; className?: string }) => <span className={cn('inline-flex items-center whitespace-nowrap rounded-control border border-line bg-sunken px-1.5 text-[13px] leading-5 text-ink-2', className)}>{children}</span>
+/** What a colour means. See the list in index.css. */
+export const TONES = { note: 'bg-sunken text-ink-2', good: 'bg-good-soft text-good', ask: 'bg-accent text-on-accent', auto: 'bg-sage text-sage-ink', caution: 'bg-flag text-flag-ink', stop: 'bg-bad-soft text-bad' }
+export type Tone = keyof typeof TONES
+export const Flag = ({ children, tone = 'note' }: { children: ReactNode; tone?: Tone }) => <span className={cn('inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-control px-1.5 py-0.5 text-xs font-semibold', TONES[tone])}>{children}</span>
+export const Sign = ({ icon: Icon, tone }: { icon: LucideIcon; tone: Tone }) => <span aria-hidden className={cn('grid size-7 shrink-0 place-items-center rounded-control', TONES[tone])}><Icon size={16} /></span>
+/** A tag. `auto` marks one that a rule added. */
+export const TagPill = ({ children, auto }: { children: ReactNode; auto?: boolean }) => <span title={auto ? 'Added by a rule' : undefined} className={cn('inline-flex items-center gap-1 whitespace-nowrap rounded-control border px-1.5 text-[13px] leading-5', auto ? 'border-transparent bg-sage text-sage-ink' : 'border-edge bg-surface text-ink-2')}>{auto && <Sparkles size={11} aria-label="Added by a rule" />}{children}</span>
 
 /** Pick any number of options, or just one with `single`. */
 export function Chips<T extends string | number>({ options, value, onChange, empty, single, label }: { single?: boolean; label?: string; options: { id: T; name: string; color?: number | null }[]; value: T[]; onChange: (v: T[]) => void; empty?: string }) {
@@ -77,8 +83,8 @@ export function Chips<T extends string | number>({ options, value, onChange, emp
         const on = value.includes(o.id)
         return (
           <button key={o.id} type="button" aria-pressed={on} onClick={() => onChange(single ? [o.id] : on ? value.filter((v) => v !== o.id) : [...value, o.id])}
-            className={cn('inline-flex min-h-9 pointer-coarse:min-h-11 items-center gap-2 rounded-control border px-3 text-sm font-medium transition-colors', on ? (single ? 'border-accent bg-accent text-on-accent' : 'border-accent bg-soft text-accent') : 'border-line bg-surface text-ink hover:bg-sunken')}>
-            {on && single ? <Check size={16} /> : o.color !== undefined && <Dot color={o.color} />}{o.name}
+            className={cn('inline-flex min-h-9 pointer-coarse:min-h-11 items-center gap-2 rounded-control border px-3 text-sm font-medium transition-colors', on ? (single ? 'border-accent bg-accent text-on-accent' : 'border-accent bg-soft text-accent') : 'border-edge bg-surface text-ink hover:bg-sunken')}>
+            {on && single && <Check size={16} />}{o.name}
           </button>
         )
       })}
@@ -135,11 +141,11 @@ export const moved = { yet: false }
 export function PageTitle({ children, aside, sub }: { children: ReactNode; aside?: ReactNode; sub?: ReactNode }) {
   const ref = useRef<HTMLHeadingElement>(null)
   useEffect(() => { if (moved.yet) ref.current?.focus({ preventScroll: true }) }, [])
-  return <div className="mb-5 flex min-h-10 flex-wrap items-center justify-between gap-3"><div><h1 ref={ref} tabIndex={-1} className="text-2xl font-semibold leading-tight tracking-tight outline-none">{children}</h1>{sub && <p className="text-[15px] text-ink-2">{sub}</p>}</div>{aside}</div>
+  return <div className="rule-b mb-5 flex min-h-10 flex-wrap items-center justify-between gap-3 pb-4"><div><h1 ref={ref} tabIndex={-1} className="text-2xl font-semibold leading-tight tracking-tight outline-none">{children}</h1>{sub && <p className="text-[15px] text-ink-2">{sub}</p>}</div>{aside}</div>
 }
 /** The main figure of a page, in a plain strip with whatever explains it beside it. */
 export const Summary = ({ value, label, bad, more }: { value: ReactNode; label: ReactNode; bad?: boolean; more?: { value: ReactNode; label: ReactNode }[] }) => (
-  <dl className="mb-6 rounded-card border border-line bg-surface py-4 max-sm:grid max-sm:grid-cols-2 max-sm:gap-y-3 sm:flex sm:flex-wrap sm:divide-x sm:divide-line">
+  <dl className="mb-6 rounded-card border border-line bg-surface py-4 max-sm:grid max-sm:grid-cols-2 max-sm:gap-y-3 sm:flex sm:flex-wrap sm:rules-x">
     <div className="flex flex-col-reverse justify-end px-5 max-sm:col-span-2 sm:pr-10"><dt className="mt-1 text-[15px] text-ink-2">{label}</dt><dd className={cn('text-[34px] font-semibold leading-none tracking-tight', bad && 'text-bad')}>{value}</dd></div>
     {more?.map((m, i) => <div key={i} className="flex flex-col-reverse justify-end px-5 max-sm:border-t max-sm:border-line max-sm:pt-3 sm:pr-10"><dt className="mt-1 text-[15px] text-ink-2">{m.label}</dt><dd className="text-xl font-semibold leading-[34px] tracking-tight">{m.value}</dd></div>)}
   </dl>

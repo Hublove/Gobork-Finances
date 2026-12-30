@@ -4,42 +4,57 @@
 
 :root {
   color-scheme: light dark;
-  /* Neutrals do most of the work. The accent marks what you can act on and what is current. */
-  --page: light-dark(#f5f7f6, #0e1211);
-  --surface: light-dark(#ffffff, #161c1a);
-  --sunken: light-dark(#f1f4f3, #1c2321);
-  --ink: light-dark(#18211e, #e7ecea);
-  --ink-2: light-dark(#5a6662, #9aa6a1);
-  --line: light-dark(#d3dbd7, #303a37);
-  --accent: light-dark(#17614f, #74c5a8);
-  --on-accent: light-dark(#ffffff, #0d1f19);
-  --soft: light-dark(#e8f0ed, #1f2d28);
+  /* Slate does most of the work. Green marks what you can act on and what is current. */
+  --page: light-dark(#f4f6f5, #0e1311);
+  --surface: light-dark(#ffffff, #141b18);
+  --sunken: light-dark(#eef2f0, #1c2521);
+  --ink: light-dark(#18221e, #e6ece9);
+  --ink-2: light-dark(#5b6b66, #99a8a2);
+  --line: light-dark(#e1e7e4, #232d29);
+  /* Boxes and buttons need to be found, so their edge is a step stronger than a rule. */
+  --edge: light-dark(#c5cfcb, #37443f);
+  /* On track, in charts. */
+  --going: light-dark(#4f8a6b, #6aa888);
+  --accent: light-dark(#1f4d3c, #8cc5a8);
+  --on-accent: light-dark(#ffffff, #10211a);
+  --soft: light-dark(#e6efea, #1d2d26);
   /* The one dark panel on a page, for the one number that matters most. */
-  --hero: light-dark(#16382f, #17302a);
+  --hero: light-dark(#1f4d3c, #1a3d30);
   --hero-ink: #f4f8f6;
-  --hero-ink-2: #b3c5be;
-  --hero-track: #31544a;
-  --hero-fill: #9bcbb8;
+  --hero-ink-2: #bccfc5;
+  --hero-track: #3a6654;
+  --hero-fill: #a9cfbb;
   --hero-warn: #e6c27a;
-  --hero-bad: #f2ab95;
-  /* Red is only ever over a limit or a problem. Amber is only ever close to one. */
-  --bad: light-dark(#ae3530, #f0958a);
-  --good: light-dark(#2a6b3c, #7fc48d);
-  --critical: light-dark(#bf4540, #d9675f);
-  --warning: light-dark(#c08a2b, #d3a14a);
-  --flag: light-dark(#f7edd8, #352c19);
-  --flag-ink: light-dark(#6e4a0c, #e6c482);
-  --scrim: rgb(12 22 19 / 0.42);
-  /* Category colours: one family, equally quiet, so none of them shouts. */
-  --c1: light-dark(#4d7aa6, #7ba4cb);
-  --c2: light-dark(#b87350, #d29473);
-  --c3: light-dark(#3f8d86, #6bb3ab);
-  --c4: light-dark(#a98a3a, #c9ac62);
-  --c5: light-dark(#a56a8a, #c78fac);
-  --c6: light-dark(#648a4e, #8fb179);
-  --c7: light-dark(#776ba6, #a198cc);
-  --c8: light-dark(#a8585c, #cc8386);
-  --c0: light-dark(#8b9692, #75817c);
+  --hero-bad: #f3b19f;
+  /*
+   * Signals, never decoration. Each has one meaning, and always comes with a word or an icon.
+   * The base sits around green, so the two warm ones come from across the colour wheel and stand out.
+   *   slate: just so you know    green: good             pine: needs you
+   *   sage: done for you         ochre: careful          brick: over, a problem, or deleting
+   */
+  --good-soft: light-dark(#e2eee7, #1c3027);
+  --bad-soft: light-dark(#f7e8e4, #38221c);
+  --sage: light-dark(#dfe9e2, #28362e);
+  --sage-ink: light-dark(#46604f, #b3ccbd);
+  --bad: light-dark(#a8432f, #ec9c87);
+  --good: light-dark(#3a7054, #86bd9f);
+  --critical: light-dark(#a8432f, #d0705a);
+  --warning: light-dark(#b9852b, #cfa04d);
+  --flag: light-dark(#f5ecd3, #342c18);
+  --flag-ink: light-dark(#6d4f0e, #e4c480);
+  --scrim: rgb(13 22 20 / 0.45);
+  /* Everything that isn't current or selected in a chart. */
+  --rest: light-dark(#a9b5b0, #46544f);
+  /* Categories: shades of green and slate, told apart by how dark they are. The name is always beside them. */
+  --c1: light-dark(#1f4d3c, #8cc5a8);
+  --c2: light-dark(#6f9c84, #4f8a6b);
+  --c3: light-dark(#46544f, #c3cfca);
+  --c4: light-dark(#a3bfaf, #2f5e4a);
+  --c5: light-dark(#74847e, #74847e);
+  --c6: light-dark(#3f7359, #b5d3c3);
+  --c7: light-dark(#a9b5b0, #566661);
+  --c8: light-dark(#c9dacf, #3f7359);
+  --c0: light-dark(#d0d8d5, #38443f);
 }
 
 @theme inline {
@@ -52,18 +67,33 @@
   --color-ink: var(--ink);
   --color-ink-2: var(--ink-2);
   --color-line: var(--line);
+  --color-edge: var(--edge);
   --color-accent: var(--accent);
   --color-on-accent: var(--on-accent);
   --color-soft: var(--soft);
   --color-bad: var(--bad);
   --color-good: var(--good);
+  --color-good-soft: var(--good-soft);
+  --color-bad-soft: var(--bad-soft);
+  --color-sage: var(--sage);
+  --color-sage-ink: var(--sage-ink);
   --color-flag: var(--flag);
   --color-flag-ink: var(--flag-ink);
 }
 
+/*
+ * Thin rules that fade out. They sit in the background, so nothing shifts and a hover colour shows under them.
+ * rules: between rows. rules-x: between columns. rule-b: under a heading.
+ */
+@utility rules { & > * + * { background-image: linear-gradient(to right, var(--rule, var(--line)) 55%, transparent); background-size: 100% 1px; background-repeat: no-repeat; } }
+@utility rules-x { & > * + * { background-image: linear-gradient(to bottom, transparent, var(--rule, var(--line)) 25% 75%, transparent); background-size: 1px 100%; background-repeat: no-repeat; } }
+@utility rule-b { background-image: linear-gradient(to right, var(--edge), transparent); background-size: 100% 1px; background-repeat: no-repeat; background-position: bottom; }
+
 @layer base {
   body { @apply bg-page text-ink font-sans antialiased; }
   button, select, input[type='checkbox'], summary, label { cursor: pointer; }
+  html { -webkit-tap-highlight-color: color-mix(in srgb, var(--accent) 18%, transparent); accent-color: var(--accent); }
+  ::selection { background: color-mix(in srgb, var(--accent) 28%, transparent); }
   :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
   h1, h2, h3 { text-wrap: balance; }
 }
