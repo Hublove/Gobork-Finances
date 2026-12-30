@@ -188,13 +188,19 @@ export function monthsToPayOff({ balanceCents, ratePct, monthlyPaymentCents }: P
   return Math.ceil(-Math.log(1 - (r * balanceCents) / monthlyPaymentCents) / Math.log(1 + r))
 }
 
+/** Whether a transaction is a payment on the student loan. */
+export function isLoanPayment(loan: Plan['loan']) {
+  const text = loan.match.trim().toLowerCase()
+  return (t: Txn) => (text ? contains(t, text) : t.category === 'loan')
+}
+
 /** What is owed today: the balance that was typed in, plus daily interest, minus the payments since. */
 export function loanNow(txns: Txn[], loan: Plan['loan'], today: string): { cents: number; paidCents: number; payments: number } | null {
   if (loan.balanceCents === null) return null
   if (!loan.asOf) return { cents: loan.balanceCents, paidCents: 0, payments: 0 }
-  const text = loan.match.trim().toLowerCase()
+  const isPayment = isLoanPayment(loan)
   const paid = txns
-    .filter((t) => t.date > loan.asOf! && t.date <= today && (text ? t.description.toLowerCase().includes(text) || t.merchant.toLowerCase().includes(text) : t.category === 'loan'))
+    .filter((t) => t.date > loan.asOf! && t.date <= today && isPayment(t))
     .sort((a, b) => a.date.localeCompare(b.date))
   let principal = loan.balanceCents
   let interest = 0

@@ -35,7 +35,8 @@ const PAGES = [
   { id: 'import', name: 'Import', short: 'Import', icon: FileUp, page: Import },
 ] as const
 type PageId = (typeof PAGES)[number]['id']
-const fromHash = (): PageId => PAGES.find((p) => p.id === location.hash.slice(1))?.id ?? 'dashboard'
+/** Anything after a slash is a place on that page, such as #plan/worth. */
+const fromHash = (): PageId => PAGES.find((p) => p.id === location.hash.slice(1).split('/')[0])?.id ?? 'dashboard'
 
 function Welcome() {
   const { data, setMode } = useApp()

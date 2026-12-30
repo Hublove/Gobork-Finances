@@ -6,6 +6,7 @@ import type { Txn, Widget } from '../../shared/types.ts'
 import { colorVar, money, plural, round } from '../format.ts'
 import { useApp } from '../state.tsx'
 import { cn, Flag, useSize } from './ui.tsx'
+import { WorthView } from './Worth.tsx'
 
 const TimeChart = lazy(() => import('./TimeChart.tsx'))
 
@@ -346,6 +347,7 @@ export function ViewBody({ w, act }: { w: Widget; act?: Act }) {
     case 'budgets': return <BudgetsView w={w} act={act} />
     case 'renewals': return <RenewalsView w={w} />
     case 'loan': return <LoanView />
+    case 'worth': return <WorthView w={w} act={act} />
   }
 }
 export { plural }

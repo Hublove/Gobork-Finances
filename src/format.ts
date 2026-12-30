@@ -4,6 +4,9 @@ const dollars = new Intl.NumberFormat('en-CA', { style: 'currency', currency: 'C
 export const money = (c: number) => cents.format(c / 100)
 /** Whole dollars, for big figures and charts. */
 export const round = (c: number) => dollars.format(Math.round(c / 100) || 0)
+const compact = (digits: number) => new Intl.NumberFormat('en-CA', { style: 'currency', currency: 'CAD', currencyDisplay: 'narrowSymbol', notation: 'compact', maximumFractionDigits: digits })
+/** For the side of a chart, with just enough digits to tell steps of this size apart. */
+export const shortMoney = (c: number, step: number) => (Math.abs(c) < 100_000 ? round(c) : compact(Math.abs(c) >= 100_000_000 ? 2 : step % 100_000 === 0 ? 0 : step % 10_000 === 0 ? 1 : 2).format(c / 100))
 export const plural = (n: number, one: string, many = `${one}s`) => `${n.toLocaleString('en-CA')} ${n === 1 ? one : many}`
 /** What someone typed, as cents. Null when empty or not a number. */
 export function toCents(s: string): number | null {

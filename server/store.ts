@@ -80,7 +80,7 @@ export class Store {
   }
   plan = (): Plan => {
     const saved = this.setting<Partial<Plan>>('plan', {})
-    return { ...EMPTY_PLAN, ...saved, loan: { ...EMPTY_PLAN.loan, ...saved.loan } }
+    return { ...EMPTY_PLAN, ...saved, loan: { ...EMPTY_PLAN.loan, ...saved.loan }, worth: { ...EMPTY_PLAN.worth, ...saved.worth } }
   }
   savePlan = (plan: Plan) => this.saveSetting('plan', plan)
   widgets = (): Widget[] => this.setting('widgets', starterWidgets())

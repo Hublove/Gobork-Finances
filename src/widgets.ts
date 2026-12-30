@@ -21,6 +21,7 @@ export const KINDS: Kind[] = [
   { view: 'budgets', name: 'Budgets', about: "What's left in each one", size: [2, 3], asks: ['categories'] },
   { view: 'renewals', name: 'Renewing soon', about: 'Subscriptions and dates', size: [3, 2], asks: ['accounts'] },
   { view: 'left', name: 'Left to spend', about: 'Until your next pay', size: [5, 2], asks: [] },
+  { view: 'worth', name: 'Net worth', about: 'What you own minus what you owe', size: [5, 3], query: { range: 'all' }, asks: ['range'] },
   { view: 'loan', name: 'Student loan', about: 'Balance and finish date', size: [2, 1], asks: [] },
 ]
 export const kindOf = (v: View) => KINDS.find((k) => k.view === v)!
@@ -46,6 +47,7 @@ export function titleOf(w: Widget, data: Pick<Snapshot, 'accounts' | 'tags'> & {
   const kind = kindOf(w.view)
   if (['left', 'loan', 'budgets', 'renewals'].includes(w.view)) return kind.name
   const q = w.query
+  if (w.view === 'worth') return q.range === 'all' ? kind.name : `${kind.name}, ${RANGE_NAMES[q.range].toLowerCase()}`
   const what = names(q.categories, data.categories) || names(q.tags, data.tags) || (q.search && `“${q.search}”`) || { spent: 'Spent', income: 'Money in', net: 'In minus out', count: 'Purchases' }[q.measure]
   const by = w.view === 'bars' || w.view === 'share' ? ` by ${{ category: 'category', merchant: 'place', account: 'account', tag: 'tag' }[q.groupBy]}` : ''
   const range = RANGE_NAMES[q.range]

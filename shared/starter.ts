@@ -19,6 +19,7 @@ export const starterWidgets = (): Widget[] => [
   make('month', 'calendar', 'This month, day by day', [3, 4, 2, 3], [0, 9, 6, 2], [0, 12, 2, 2], { range: 'this-month' }),
   make('loan', 'loan', 'Student loan', [5, 6, 3, 1], [3, 8, 3, 1], [0, 14, 2, 1]),
   make('renewals', 'renewals', 'Renewing soon', [5, 4, 3, 2], [3, 6, 3, 2], [0, 4, 2, 2]),
+  make('worth', 'worth', '', [0, 7, 8, 3], [0, 11, 6, 3], [0, 15, 2, 2], { range: 'all' }),
 ]
 
 export function fitBox(b: Box, cols: number): Box {
