@@ -11,6 +11,7 @@ import { Grid } from '../components/Grid.tsx'
 import { TxnList } from '../components/Txns.tsx'
 import { Button, cn, PageTitle, Sheet } from '../components/ui.tsx'
 import { useQuery, when } from '../components/views.tsx'
+import { WorthDetails } from '../components/Worth.tsx'
 import { AddSheet, ConfigSheet } from '../components/WidgetSheet.tsx'
 import { money, plural } from '../format.ts'
 import { useBackCloses } from '../history.ts'
@@ -124,6 +125,8 @@ export function Dashboard() {
     else setOpen({ w })
   }
 
+  const configureOpen = () => { if (open) setConfig({ w: open.w, isNew: false }); setOpen(null) }
+
   return (
     <>
       <PageTitle aside={
@@ -145,7 +148,7 @@ export function Dashboard() {
         setConfig(null)
         if (config.isNew) { setEditing(true); setAdded(w.id) }
       }} />}
-      {open && <Details {...open} onClose={() => setOpen(null)} onConfigure={() => { setConfig({ w: open.w, isNew: false }); setOpen(null) }} />}
+      {open && (open.w.view === 'worth' ? <WorthDetails w={open.w} title={titleOf(open.w, data)} onClose={() => setOpen(null)} onConfigure={configureOpen} /> : <Details {...open} onClose={() => setOpen(null)} onConfigure={configureOpen} />)}
     </>
   )
 }

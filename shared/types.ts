@@ -123,6 +123,16 @@ export interface Bill {
   /** Transactions containing this text are this bill, so they don't eat into spending money. */
   match: string
 }
+/** Something that isn't in the bank files, such as investments, a car or a car loan. */
+export interface WorthItem {
+  id: string
+  name: string
+  kind: 'own' | 'owe'
+  /** Bought or borrowed on the day of its first value, so it counts for nothing before then. */
+  fresh: boolean
+  /** What it was worth, or how much was owed, each time someone looked. */
+  entries: { date: string; cents: number }[]
+}
 export interface Plan {
   weeklyPayCents: number | null
   /** 0 is Sunday, 4 is Thursday. */
@@ -138,6 +148,11 @@ export interface Plan {
     /** Payments containing this text are for this loan. Empty means everything under Loan payments. */
     match: string
   }
+  worth: {
+    /** What an account held at the end of a day. Negative is owed. By key, so importing a file again finds it. */
+    balances: { key: string; cents: number; asOf: string }[]
+    items: WorthItem[]
+  }
 }
 export const EMPTY_PLAN: Plan = {
   weeklyPayCents: null,
@@ -145,6 +160,7 @@ export const EMPTY_PLAN: Plan = {
   weeklySavingsCents: 0,
   bills: [],
   loan: { balanceCents: null, asOf: null, ratePct: null, monthlyPaymentCents: null, match: '' },
+  worth: { balances: [], items: [] },
 }
 
 export interface ImportRecord {
@@ -157,7 +173,7 @@ export interface ImportRecord {
 
 // ---- Dashboard components -------------------------------------------------
 
-export const VIEWS = ['left', 'number', 'bars', 'share', 'time', 'calendar', 'list', 'budgets', 'renewals', 'loan'] as const
+export const VIEWS = ['left', 'number', 'bars', 'share', 'time', 'calendar', 'list', 'budgets', 'renewals', 'loan', 'worth'] as const
 export type View = (typeof VIEWS)[number]
 export const RANGES = ['this-week', 'last-week', '4-weeks', '12-weeks', 'this-month', 'last-month', 'this-year', 'all', 'custom'] as const
 export type Range = (typeof RANGES)[number]

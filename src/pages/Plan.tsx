@@ -1,10 +1,11 @@
 import { Check, Download, Plus, Trash2, Undo2 } from 'lucide-react'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { toast } from 'sonner'
 import { fmtDate, WEEKDAYS } from '../../shared/dates.ts'
 import { loanNow, payWeek, weeklyCost } from '../../shared/query.ts'
 import type { Bill, Cadence } from '../../shared/types.ts'
 import { Button, Card, Field, Input, MoneyInput, NumberInput, PageTitle, Select } from '../components/ui.tsx'
+import { WorthForm } from '../components/WorthForm.tsx'
 import { money, plural, round } from '../format.ts'
 import { useApp } from '../state.tsx'
 import { newId } from '../widgets.ts'
@@ -15,6 +16,7 @@ export function Plan() {
   const [opened] = useState(data.plan)
   const [version, setVersion] = useState(0)
   const p = data.plan
+  useEffect(() => { const at = location.hash.split('/')[1]; if (at) document.getElementById(at)?.scrollIntoView() }, [])
   const edited = JSON.stringify(p) !== JSON.stringify(opened)
   const bill = (id: string, patch: Partial<Bill>) => setP((x) => ({ ...x, bills: x.bills.map((b) => (b.id === id ? { ...b, ...patch } : b)) }))
   const removeBill = (b: Bill) => {
@@ -60,6 +62,7 @@ export function Plan() {
           <div className="grid grid-cols-2 gap-3"><Field label="Monthly payment"><MoneyInput value={p.loan.monthlyPaymentCents} onValue={(monthlyPaymentCents) => setP((x) => ({ ...x, loan: { ...x.loan, monthlyPaymentCents } }))} /></Field><Field label="Interest rate (%)" hint="Enter 0 for a Canadian federal loan"><NumberInput value={p.loan.ratePct} format={(n) => n?.toString() ?? ''} parse={(s) => { const n = Number(s.replace('%', '')); return s.trim() === '' || Number.isNaN(n) || n < 0 || n > 100 ? null : n }} wrong="Not saved. Use a number from 0 to 100, like 5.2." onValue={(ratePct) => setP((x) => ({ ...x, loan: { ...x.loan, ratePct } }))} /></Field></div>
           <Field label="On your statement it says" hint="Leave empty to count everything under Loan payments. Fill it in if you have another loan."><Input value={p.loan.match} maxLength={100} placeholder="Student loan" onChange={(e) => setP({ ...p, loan: { ...p.loan, match: e.target.value } })} /></Field>
         </Card></section>
+        <WorthForm />
         <section className="lg:col-span-2">
           <div className="flex items-center justify-between"><h2 className="text-xl font-semibold">Fixed bills</h2><Button size="sm" onClick={() => setP({ ...p, bills: [...p.bills, { id: newId(), name: '', amountCents: 0, cadence: 'monthly', match: '' }] })}><Plus size={16} />Add</Button></div>
           <p className="mb-3 text-[15px] text-ink-2">A bit is set aside from every pay, so rent week doesn't look like a disaster.</p>

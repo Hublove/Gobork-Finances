@@ -1,5 +1,5 @@
 import { isDate } from '../shared/dates.ts'
-import { BUCKETS, GROUPS, MEASURES, RANGES, VIEWS, type Bill, type Box, type Category, type Decision, type Plan, type Query, type RenewalMark, type Rule, type Widget } from '../shared/types.ts'
+import { BUCKETS, GROUPS, MEASURES, RANGES, VIEWS, type Bill, type Box, type Category, type Decision, type Plan, type Query, type RenewalMark, type Rule, type Widget, type WorthItem } from '../shared/types.ts'
 
 export class Invalid extends Error {}
 type Obj = Record<string, unknown>
@@ -28,6 +28,8 @@ const list = (v: unknown, what: string, max: number) => {
 export function readPlan(v: unknown): Plan {
   const p = obj(v, 'Plan')
   const loan = obj(p.loan, 'Loan')
+  const worth = obj(p.worth ?? { balances: [], items: [] }, 'Net worth')
+  const day = (v: unknown, what: string) => { if (!isDate(v)) throw new Invalid(`${what} is not valid`); return v }
   if (loan.asOf != null && !isDate(loan.asOf)) throw new Invalid('The loan balance date is not valid')
   return {
     weeklyPayCents: maybe(p.weeklyPayCents, 'Pay'),
@@ -38,6 +40,16 @@ export function readPlan(v: unknown): Plan {
       return { id: str(o.id, 'Bill id'), name: str(o.name, 'Bill name'), amountCents: num(o.amountCents, 'Bill amount'), cadence: one(o.cadence, ['weekly', 'biweekly', 'monthly', 'yearly'], 'How often'), match: str(o.match, 'Match text') }
     }),
     loan: { balanceCents: maybe(loan.balanceCents, 'Loan balance'), ratePct: maybe(loan.ratePct, 'Interest rate', 100), monthlyPaymentCents: maybe(loan.monthlyPaymentCents, 'Loan payment'), asOf: (loan.asOf as string | null | undefined) ?? null, match: str(loan.match ?? '', 'Loan statement text', 100).trim() },
+    worth: {
+      balances: list(worth.balances, 'Balances', 100).map((b) => { const o = obj(b, 'Balance'); return { key: str(o.key, 'Account'), cents: num(o.cents, 'Balance', -1e12), asOf: day(o.asOf, 'The balance date') } }),
+      items: list(worth.items, 'What you own and owe', 200).map((i): WorthItem => {
+        const o = obj(i, 'Item')
+        return {
+          id: str(o.id, 'Item id', 60), name: str(o.name, 'Item name', 100), kind: one(o.kind, ['own', 'owe'], 'Own or owe'), fresh: o.fresh === true,
+          entries: list(o.entries, 'Values', 2000).map((e) => { const x = obj(e, 'Value'); return { date: day(x.date, 'The value date'), cents: num(x.cents, 'Value') } }),
+        }
+      }),
+    },
   }
 }
 

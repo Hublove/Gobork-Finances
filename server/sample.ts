@@ -73,6 +73,10 @@ export function sampleStore(today = localToday()): Store {
     weeklyPayCents: 90_000, payday: 4, weeklySavingsCents: 10_000,
     bills: [{ id: 'rent', name: 'Rent', amountCents: 65_000, cadence: 'monthly', match: 'SAMPLE LANDLORD' }],
     loan: { balanceCents: 1_492_000, asOf: addDays(today, -100), match: '', ratePct: 5.2, monthlyPaymentCents: 14_000 },
+    worth: {
+      balances: store.accounts().map((a) => ({ key: a.key, asOf: today, cents: { amex: -64_210, cibc: 412_655, wealthsimple: 98_340 }[a.bank] })),
+      items: [{ id: 'invest', name: 'Investments', kind: 'own', fresh: false, entries: [{ date: addDays(today, -110), cents: 310_000 }, { date: addDays(today, -74), cents: 342_500 }, { date: addDays(today, -38), cents: 336_000 }, { date: addDays(today, -9), cents: 381_000 }] }],
+    },
   })
   return store
 }

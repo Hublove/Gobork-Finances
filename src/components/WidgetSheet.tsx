@@ -1,4 +1,4 @@
-import { Banknote, CalendarDays, ChartColumn, ChartNoAxesColumnDecreasing, Copy, Gauge, GraduationCap, Hash, List, RefreshCw, SquareSplitHorizontal, Trash2 } from 'lucide-react'
+import { Banknote, CalendarDays, ChartColumn, ChartNoAxesColumnDecreasing, Copy, Gauge, GraduationCap, Hash, List, RefreshCw, SquareSplitHorizontal, Trash2, TrendingUp } from 'lucide-react'
 import { useState } from 'react'
 import { COLS, GROUPS, MAX_ROWS, RANGES, isSpendCategory, type GridSize, type Query, type View, type Widget } from '../../shared/types.ts'
 import { useApp } from '../state.tsx'
@@ -6,7 +6,7 @@ import { fromKind, KINDS, kindOf, titleOf } from '../widgets.ts'
 import { Button, Chips, cn, Field, hasMistake, Input, MoneyInput, Select, Sheet } from './ui.tsx'
 import { RANGE_NAMES, ViewBody } from './views.tsx'
 
-const ICONS: Record<View, typeof Hash> = { number: Hash, bars: ChartNoAxesColumnDecreasing, share: SquareSplitHorizontal, time: ChartColumn, calendar: CalendarDays, list: List, budgets: Gauge, renewals: RefreshCw, left: Banknote, loan: GraduationCap }
+const ICONS: Record<View, typeof Hash> = { number: Hash, bars: ChartNoAxesColumnDecreasing, share: SquareSplitHorizontal, time: ChartColumn, calendar: CalendarDays, list: List, budgets: Gauge, renewals: RefreshCw, left: Banknote, loan: GraduationCap, worth: TrendingUp }
 
 export function AddSheet({ open, onClose, onPick }: { open: boolean; onClose: () => void; onPick: (w: Widget) => void }) {
   const { data } = useApp()
