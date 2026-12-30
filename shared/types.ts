@@ -1,16 +1,5 @@
-export type Bank = 'amex' | 'wealthsimple' | 'cibc'
-export type AccountKind = 'chequing' | 'credit'
-
-export interface Account {
-  id: number
-  key: string
-  name: string
-  bank: Bank
-  kind: AccountKind
-  flip: boolean
-  lastImportAt: string | null
-  latestTxn: string | null
-}
+import type { AccountData, AccountKind } from './accounts.ts'
+import type { Bank } from './banks.ts'
 
 export interface Txn {
   id: number
@@ -218,7 +207,7 @@ export const COLS: Record<GridSize, number> = { wide: 8, medium: 6, narrow: 2 }
 export const MAX_ROWS = 8
 
 export interface Snapshot {
-  accounts: Account[]
+  accounts: AccountData[]
   categories: Category[]
   tags: Tag[]
   rules: Rule[]
@@ -266,6 +255,8 @@ export interface PreviewRow { date: string; merchant: string; amountCents: numbe
 export interface ImportPreview {
   bank: Bank
   kind: AccountKind
+  /** False when the file has nothing in it that settles debit or credit. */
+  kindSure: boolean
   accountId: number | null
   accountName: string
   flip: boolean

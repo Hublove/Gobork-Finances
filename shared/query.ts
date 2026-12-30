@@ -1,5 +1,6 @@
 import { addDays, addMonths, daysBetween, localDate, monthStart, weekStart } from './dates.ts'
-import { isSpendCategory, type Account, type Bill, type Cadence, type Category, type Plan, type Query, type Snapshot, type Txn } from './types.ts'
+import type { AccountData } from './accounts.ts'
+import { isSpendCategory, type Bill, type Cadence, type Category, type Plan, type Query, type Snapshot, type Txn } from './types.ts'
 
 export const DEFAULT_QUERY: Query = {
   measure: 'spent', range: 'this-week', from: null, to: null, accounts: [], categories: [], tags: [],
@@ -218,7 +219,7 @@ export function loanNow(txns: Txn[], loan: Plan['loan'], today: string): { cents
 }
 
 /** Accounts with no file since the latest payday. New files are asked for once a week. */
-export function filesDue(accounts: Account[], payday: number, today: string): { since: string; accounts: Account[] } {
+export function filesDue(accounts: AccountData[], payday: number, today: string): { since: string; accounts: AccountData[] } {
   const since = weekStart(today, payday)
   return { since, accounts: accounts.filter((a) => !a.lastImportAt || localDate(a.lastImportAt) < since) }
 }

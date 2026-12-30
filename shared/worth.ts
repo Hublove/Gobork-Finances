@@ -1,6 +1,7 @@
 import { addDays, daysBetween } from './dates.ts'
 import { isLoanPayment, loanNow } from './query.ts'
-import type { Account, Plan, Txn, WorthItem } from './types.ts'
+import type { Account } from './accounts.ts'
+import type { Plan, Txn, WorthItem } from './types.ts'
 
 /** One thing that counts toward net worth. Cents are negative when it is owed. */
 export interface WorthPart { key: string; name: string; kind: 'own' | 'owe'; cents: number }
@@ -59,7 +60,7 @@ export function netWorth({ accounts, transactions, plan }: { accounts: Account[]
       for (const t of txns) { if (t.date < days[0]!) sum += t.amountCents; else byDay.set(t.date, (byDay.get(t.date) ?? 0) + t.amountCents) }
       for (const d of days) { sum += byDay.get(d) ?? 0; values.push(sum) }
     })
-    known.push({ part: { key: `account:${a.key}`, name: a.name, kind: a.kind === 'credit' ? 'owe' : 'own' }, on: (_, i) => values[i]! })
+    known.push({ part: { key: `account:${a.key}`, name: a.name, kind: a.side }, on: (_, i) => values[i]! })
   }
 
   const { loan } = plan

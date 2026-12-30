@@ -2,12 +2,11 @@ import { createHash } from 'node:crypto'
 import Database from 'better-sqlite3'
 import { starterWidgets, fitWidget } from '../shared/starter.ts'
 import { applyRules } from '../shared/rules.ts'
-import { EMPTY_PLAN, FIXED_CATEGORIES, STARTER_CATEGORIES, type Account, type Category, type Change, type DateOrder, type Decision, type ImportOptions, type ImportPreview, type ImportRecord, type InboxDone, type Plan, type RenewalMark, type Rule, type RuleResult, type Snapshot, type Source, type Suggestion, type Tag, type Txn, type TxnTag, type Widget } from '../shared/types.ts'
+import { toAccount, type Account, type AccountData } from '../shared/accounts.ts'
+import { EMPTY_PLAN, FIXED_CATEGORIES, STARTER_CATEGORIES, type Category, type Change, type DateOrder, type Decision, type ImportOptions, type ImportPreview, type ImportRecord, type InboxDone, type Plan, type RenewalMark, type Rule, type RuleResult, type Snapshot, type Source, type Suggestion, type Tag, type Txn, type TxnTag, type Widget } from '../shared/types.ts'
 import { findTransferPairs, guessCategory, merchantName } from './categorize.ts'
 import { parseBankCsv, type ParsedFile } from './parse.ts'
 import { Invalid } from './validate.ts'
-
-const BANK_NAME = { amex: 'AMEX', wealthsimple: 'Wealthsimple', cibc: 'CIBC' }
 
 const MIGRATIONS = [
   `CREATE TABLE accounts (id INTEGER PRIMARY KEY, key TEXT NOT NULL UNIQUE, name TEXT NOT NULL, bank TEXT NOT NULL, kind TEXT NOT NULL, flip INTEGER NOT NULL DEFAULT 0);
@@ -31,6 +30,10 @@ const MIGRATIONS = [
    CREATE TABLE changes (id INTEGER PRIMARY KEY AUTOINCREMENT, created_at TEXT NOT NULL, kind TEXT NOT NULL, summary TEXT NOT NULL, data TEXT NOT NULL);
    CREATE TABLE renewals (key TEXT PRIMARY KEY, status TEXT NOT NULL, cadence TEXT, at TEXT NOT NULL);
    CREATE TABLE settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);`,
+  // 'chequing' became 'debit'. Typed balances and date orders are saved under the account's key, so they move with it.
+  `UPDATE accounts SET kind = 'debit', key = replace(key, ':chequing', ':debit') WHERE kind = 'chequing';
+   UPDATE settings SET value = replace(replace(replace(value, '"amex:chequing', '"amex:debit'), '"cibc:chequing', '"cibc:debit'), '"wealthsimple:chequing', '"wealthsimple:debit')
+     WHERE key IN ('plan', 'dateOrders');`,
 ]
 
 /** Everything rules or a person can change about one transaction, so it can be put back exactly. */
@@ -89,8 +92,8 @@ export class Store {
   accounts(): Account[] {
     const rows = this.db.prepare(`SELECT a.id, a.key, a.name, a.bank, a.kind, a.flip,
       (SELECT MAX(created_at) FROM imports WHERE account_id = a.id) AS lastImportAt,
-      (SELECT MAX(date) FROM transactions WHERE account_id = a.id) AS latestTxn FROM accounts a ORDER BY a.id`).all() as (Omit<Account, 'flip'> & { flip: number })[]
-    return rows.map((r) => ({ ...r, flip: !!r.flip }))
+      (SELECT MAX(date) FROM transactions WHERE account_id = a.id) AS latestTxn FROM accounts a ORDER BY a.id`).all() as (Omit<AccountData, 'flip'> & { flip: number })[]
+    return rows.map((r) => toAccount({ ...r, flip: !!r.flip }))
   }
   transactions(): Txn[] {
     const tags = new Map<number, TxnTag[]>()
@@ -121,16 +124,16 @@ export class Store {
    */
   private reapply(): number {
     const rules = this.rules()
-    const kinds = new Map(this.accounts().map((a) => [a.id, a.kind]))
+    const accounts = new Map(this.accounts().map((a) => [a.id, a]))
     const known = new Set(this.categories().map((c) => c.id))
-    const open = this.transactions().filter((t) => !t.locked).map((t) => ({ t, kind: kinds.get(t.accountId)!, byRule: applyRules(rules, t) }))
-    const pairs = findTransferPairs(open.filter((o) => !o.byRule.category).map((o) => ({ ...o.t, kind: o.kind })))
+    const open = this.transactions().filter((t) => !t.locked).map((t) => ({ t, account: accounts.get(t.accountId)!, byRule: applyRules(rules, t) }))
+    const pairs = findTransferPairs(open.filter((o) => !o.byRule.category).map((o) => ({ ...o.t, account: o.account })))
     const setCategory = this.db.prepare('UPDATE transactions SET category = ?, category_source = ?, category_rule_id = ? WHERE id = ?')
     const clearTags = this.db.prepare('DELETE FROM transaction_tags WHERE transaction_id = ?')
     let changed = 0
-    for (const { t, kind, byRule } of open) {
+    for (const { t, account, byRule } of open) {
       const [category, source, ruleId]: [string, Source, number | null] = byRule.category ? [byRule.category.id, 'rule', byRule.category.ruleId]
-        : pairs.has(t.id) ? ['transfer', 'pair', null] : [guessCategory({ ...t, kind }), 'guess', null]
+        : pairs.has(t.id) ? ['transfer', 'pair', null] : [guessCategory({ ...t, account }), 'guess', null]
       const next = known.has(category) ? category : 'other'
       const sameTags = t.tags.length === byRule.tags.length && byRule.tags.every((x) => t.tags.some((y) => y.id === x.id))
       const sameSources = byRule.tags.every((x) => t.tags.some((y) => y.id === x.id && y.ruleId === x.ruleId))
@@ -261,16 +264,27 @@ export class Store {
 
   private read(o: ImportOptions) {
     const base = { filename: o.filename, bank: o.bank, kind: o.kind, dateOrder: o.dateOrder }
-    const first = parseBankCsv(o.text, base)
     const accounts = this.accounts()
-    const account = o.accountId === 0 ? undefined : (accounts.find((a) => a.id === o.accountId) ?? accounts.find((a) => a.key === first.accountKey))
+    let account = o.accountId ? accounts.find((a) => a.id === o.accountId) : undefined
+    let parsed: ParsedFile | null = null
+    if (!account) {
+      parsed = parseBankCsv(o.text, base)
+      const { key, bank, number } = parsed.account
+      if (o.accountId !== 0) account = accounts.find((a) => a.key === key)
+      // A card number settles it, even if someone has corrected what type of account it is.
+      if (o.accountId !== 0 && !account && !o.kind && number) account = accounts.find((a) => a.bank === bank && a.number === number)
+    }
+    // A saved account knows its own bank and type better than a guess from the file.
+    const known = account ? { ...base, bank: account.bank, kind: account.kind } : base
     const flip = o.flip ?? account?.flip ?? false
-    return { parsed: flip ? parseBankCsv(o.text, { ...base, flip }) : first, account, flip }
+    const same = parsed && !flip && (!account || account.kind === parsed.account.kind)
+    const kindSure = parsed?.kindSure ?? true
+    return { parsed: same ? parsed! : parseBankCsv(o.text, { ...known, flip }), account, flip, kindSure }
   }
 
   preview(o: ImportOptions): ImportPreview {
-    const { parsed, account, flip } = this.read(o)
-    const kind = account?.kind ?? parsed.kind
+    const { parsed, account, flip, kindSure } = this.read(o)
+    const shown = account ?? parsed.account
     const prints = fingerprints(parsed.rows)
     const inAccount = this.db.prepare('SELECT 1 FROM transactions WHERE account_id = ? AND fingerprint = ?')
     const elsewhere = this.db.prepare('SELECT 1 FROM transactions WHERE account_id <> ? AND fingerprint = ?')
@@ -284,14 +298,14 @@ export class Store {
     const accountId = account?.id ?? 0
     const dates = parsed.rows.map((r) => r.date).sort()
     return {
-      bank: parsed.bank, kind, accountId: account?.id ?? null, flip, dateOrder: parsed.dateOrder,
-      accountName: account?.name ?? `${BANK_NAME[parsed.bank]}${parsed.bank === 'amex' ? '' : kind === 'credit' ? ' card' : ' chequing'}${parsed.last4 ? ` ${parsed.last4}` : ''}`,
+      bank: shown.bank, kind: shown.kind, kindSure, accountId: account?.id ?? null, flip, dateOrder: parsed.dateOrder,
+      accountName: shown.name,
       newRows: parsed.rows.length - duplicates, duplicates, skipped: parsed.skipped, warnings,
       outCents: sum((n) => n < 0), inCents: sum((n) => n > 0), from: dates[0]!, to: dates.at(-1)!,
       sample: parsed.rows.slice(0, 6).map((r, i) => {
         const merchant = merchantName(r.description)
         const byRule = applyRules(rules, { ...r, merchant, accountId })
-        return { date: r.date, merchant, amountCents: r.amountCents, category: byRule.category?.id ?? this.known(guessCategory({ ...r, kind, merchant })), tags: byRule.tags.map((t) => t.id), duplicate: dupes[i]! }
+        return { date: r.date, merchant, amountCents: r.amountCents, category: byRule.category?.id ?? this.known(guessCategory({ ...r, account: shown, merchant })), tags: byRule.tags.map((t) => t.id), duplicate: dupes[i]! }
       }),
     }
   }
@@ -302,9 +316,9 @@ export class Store {
       const shown = this.preview(o)
       let id = account?.id
       if (id === undefined) {
-        let key = parsed.accountKey
-        for (let n = 2; this.db.prepare('SELECT 1 FROM accounts WHERE key = ?').get(key); n++) key = `${parsed.accountKey}#${n}`
-        id = Number(this.db.prepare('INSERT INTO accounts (key, name, bank, kind, flip) VALUES (?, ?, ?, ?, ?)').run(key, o.accountName?.trim() || shown.accountName, parsed.bank, parsed.kind, flip ? 1 : 0).lastInsertRowid)
+        let key = parsed.account.key
+        for (let n = 2; this.db.prepare('SELECT 1 FROM accounts WHERE key = ?').get(key); n++) key = `${parsed.account.key}#${n}`
+        id = Number(this.db.prepare('INSERT INTO accounts (key, name, bank, kind, flip) VALUES (?, ?, ?, ?, ?)').run(key, o.accountName?.trim() || shown.accountName, parsed.account.bank, parsed.account.kind, flip ? 1 : 0).lastInsertRowid)
       } else this.db.prepare('UPDATE accounts SET flip = ? WHERE id = ?').run(flip ? 1 : 0, id)
       const importId = Number(this.db.prepare('INSERT INTO imports (account_id, filename, created_at) VALUES (?, ?, ?)').run(id, o.filename, new Date().toISOString()).lastInsertRowid)
       const insert = this.db.prepare(`INSERT INTO transactions (account_id, import_id, date, description, merchant, amount_cents, category, category_source, fingerprint)
@@ -322,10 +336,10 @@ export class Store {
   private accountKey = (id: number) => this.db.prepare('SELECT key FROM accounts WHERE id = ?').pluck().get(id) as string
   knownDateOrder = (account: number): DateOrder | null => this.setting<Record<string, DateOrder>>('dateOrders', {})[this.accountKey(account)] ?? null
   /** Another account whose files look the same as this one's. */
-  hasTwin(account: number) {
-    const base = (key: string) => key.split('#')[0]
-    const key = base(this.accountKey(account))
-    return this.accounts().some((a) => a.id !== account && base(a.key) === key)
+  hasTwin(id: number, kindSure: boolean) {
+    const accounts = this.accounts()
+    const account = accounts.find((a) => a.id === id)!
+    return accounts.some((a) => account.looksLike(a, kindSure))
   }
   hasBetween = (account: number, from: string, to: string) => !!this.db.prepare('SELECT 1 FROM transactions WHERE account_id = ? AND date BETWEEN ? AND ?').get(account, from, to)
 
