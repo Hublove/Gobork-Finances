@@ -51,12 +51,15 @@ export function measure(txns: Txn[], q: Pick<Query, 'measure'>): number {
 
 export interface Slice { key: string; label: string; value: number }
 
+const keysOf = (t: Txn, by: Query['groupBy']) => (by === 'category' ? [t.category] : by === 'merchant' ? [t.merchant] : by === 'account' ? [String(t.accountId)] : t.tags.map((x) => String(x.id)))
+/** The transactions behind some of the groups. */
+export const inGroups = (txns: Txn[], q: Query, keys: string[]) => txns.filter((t) => keysOf(t, q.groupBy).some((k) => keys.includes(k)))
+
 /** Grouped by tag, a purchase with two tags counts under both, so those groups can add up to more than the total. */
 export function group(txns: Txn[], q: Query, names: Pick<Snapshot, 'accounts' | 'categories' | 'tags'>): Slice[] {
   const buckets = new Map<string, Txn[]>()
   for (const t of txns) {
-    const keys = q.groupBy === 'category' ? [t.category] : q.groupBy === 'merchant' ? [t.merchant] : q.groupBy === 'account' ? [String(t.accountId)] : t.tags.map((x) => String(x.id))
-    for (const key of keys) {
+    for (const key of keysOf(t, q.groupBy)) {
       const list = buckets.get(key)
       if (list) list.push(t)
       else buckets.set(key, [t])
@@ -72,6 +75,9 @@ export function group(txns: Txn[], q: Query, names: Pick<Snapshot, 'accounts' | 
     .filter((s) => s.value !== 0)
     .sort((a, b) => b.value - a.value)
 }
+
+/** The last day of a bucket that starts on this day. */
+export const bucketEnd = (start: string, bucket: Query['bucket']) => (bucket === 'day' ? start : bucket === 'week' ? addDays(start, 6) : addDays(addMonths(start, 1), -1))
 
 /** One entry per day, pay week or month, including the empty ones. */
 export function overTime(txns: Txn[], q: Query, range: { from: string; to: string }, payday: number): { start: string; value: number }[] {
@@ -102,14 +108,15 @@ export function previousRange(q: Query, range: { from: string; to: string }, tod
 
 // ---- Budgets -----------------------------------------------------------------
 
-export interface BudgetStatus { category: Category; spent: number; budget: number; left: number; daysLeft: number; state: 'over' | 'close' | 'ok' }
+export interface BudgetStatus { category: Category; /** The purchases it counted. */ txns: Txn[]; spent: number; budget: number; left: number; daysLeft: number; state: 'over' | 'close' | 'ok' }
 
 export function budgets(txns: Txn[], categories: Category[], payday: number, today: string): BudgetStatus[] {
   return categories.filter((c) => c.budgetCents !== null && c.budgetCents > 0 && isSpendCategory(c.id)).map((category) => {
     const range = resolveRange({ ...DEFAULT_QUERY, range: category.budgetPeriod === 'week' ? 'this-week' : 'this-month' }, today, payday)
     const budget = category.budgetCents!
-    const spent = -txns.filter((t) => t.category === category.id && t.date >= range.from && t.date <= range.to).reduce((s, t) => s + t.amountCents, 0) || 0
-    return { category, spent, budget, left: budget - spent, daysLeft: daysBetween(today, range.to) + 1, state: spent > budget ? 'over' : spent >= budget * 0.8 ? 'close' : 'ok' }
+    const inside = txns.filter((t) => t.category === category.id && t.date >= range.from && t.date <= range.to)
+    const spent = -inside.reduce((s, t) => s + t.amountCents, 0) || 0
+    return { category, txns: inside, spent, budget, left: budget - spent, daysLeft: daysBetween(today, range.to) + 1, state: spent > budget ? 'over' : spent >= budget * 0.8 ? 'close' : 'ok' }
   })
 }
 
@@ -117,6 +124,19 @@ export function budgets(txns: Txn[], categories: Category[], payday: number, tod
 
 const PER_YEAR: Record<Cadence, number> = { weekly: 52, biweekly: 26, monthly: 12, yearly: 1 }
 export const weeklyCost = (b: Pick<Bill, 'amountCents' | 'cadence'>) => Math.round((b.amountCents * PER_YEAR[b.cadence]) / 52)
+
+const contains = (t: Txn, text: string) => t.description.toLowerCase().includes(text) || t.merchant.toLowerCase().includes(text)
+/** Whether a transaction is one of the fixed bills on the Plan page. */
+export function isBill(plan: Plan) {
+  const texts = plan.bills.map((b) => b.match.trim().toLowerCase()).filter(Boolean)
+  return (t: Txn) => texts.some((m) => contains(t, m))
+}
+/** Bills and loan payments: costs already known about, not choices made in a shop. */
+export function isPlanned(plan: Plan) {
+  const bill = isBill(plan)
+  const loan = plan.loan.match.trim().toLowerCase()
+  return (t: Txn) => t.category === 'loan' || bill(t) || (loan !== '' && contains(t, loan))
+}
 
 export interface PayWeek {
   start: string
@@ -128,6 +148,9 @@ export interface PayWeek {
   spent: number
   left: number | null
   perDay: number | null
+  /** The purchases that count, and the ones already covered by money set aside. */
+  txns: Txn[]
+  covered: Txn[]
   days: { date: string; spent: number }[]
   state: 'over' | 'fast' | 'ok' | 'unknown'
 }
@@ -137,21 +160,22 @@ export function payWeek(txns: Txn[], plan: Plan, today: string): PayWeek {
   const end = addDays(start, 6)
   const loanSetAside = plan.loan.monthlyPaymentCents ? weeklyCost({ amountCents: plan.loan.monthlyPaymentCents, cadence: 'monthly' }) : 0
   const setAside = plan.bills.reduce((s, b) => s + weeklyCost(b), 0) + loanSetAside + plan.weeklySavingsCents
-  const matches = plan.bills.map((b) => b.match.trim().toLowerCase()).filter(Boolean)
-  const alreadySetAside = (t: Txn) =>
-    (loanSetAside > 0 && t.category === 'loan') || matches.some((m) => t.description.toLowerCase().includes(m) || t.merchant.toLowerCase().includes(m))
-  const inWeek = txns.filter((t) => t.date >= start && t.date <= end && isSpend(t) && !alreadySetAside(t))
+  const bill = isBill(plan)
+  const alreadySetAside = (t: Txn) => (loanSetAside > 0 && t.category === 'loan') || bill(t)
+  const all = txns.filter((t) => t.date >= start && t.date <= end && isSpend(t))
+  const covered = all.filter(alreadySetAside)
+  const inWeek = all.filter((t) => !alreadySetAside(t))
   const days = Array.from({ length: 7 }, (_, i) => {
     const date = addDays(start, i)
     return { date, spent: -inWeek.filter((t) => t.date === date).reduce((s, t) => s + t.amountCents, 0) || 0 }
   })
   const spent = days.reduce((s, d) => s + d.spent, 0)
   const daysLeft = daysBetween(today, end) + 1
-  if (plan.weeklyPayCents === null) return { start, end, daysLeft, allowance: null, setAside, spent, left: null, perDay: null, days, state: 'unknown' }
+  if (plan.weeklyPayCents === null) return { start, end, daysLeft, allowance: null, setAside, spent, left: null, perDay: null, txns: inWeek, covered, days, state: 'unknown' }
   const allowance = plan.weeklyPayCents - setAside
   const left = allowance - spent
   const state = left < 0 ? 'over' : allowance > 0 && left / allowance < daysLeft / 7 - 0.15 ? 'fast' : 'ok'
-  return { start, end, daysLeft, allowance, setAside, spent, left, perDay: Math.max(0, Math.floor(left / daysLeft)), days, state }
+  return { start, end, daysLeft, allowance, setAside, spent, left, perDay: Math.max(0, Math.floor(left / daysLeft)), txns: inWeek, covered, days, state }
 }
 
 /** Months until a loan is paid off. Null when figures are missing, Infinity when the payment doesn't cover interest. */

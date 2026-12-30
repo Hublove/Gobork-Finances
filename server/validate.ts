@@ -70,6 +70,11 @@ export function readReview(v: unknown): { ids: number[]; decision: Decision } {
   return { ids: list(r.ids, 'Purchases', 100_000).map((i) => num(i, 'Purchase')), decision: one(r.decision, ['mine', 'new', 'both'], 'Decision') }
 }
 
+export function readSort(v: unknown): { ids: number[]; category: string } {
+  const r = obj(v, 'Purchases')
+  return { ids: [...new Set(list(r.ids, 'Purchases', 100_000).map((i) => num(i, 'Purchase')))], category: str(r.category, 'Category', 60) }
+}
+
 export function readRenewal(v: unknown): RenewalMark | { key: string; status: null } {
   const r = obj(v, 'Renewal')
   const key = text(r.key, 'Renewal', 200)

@@ -4,38 +4,62 @@
 
 :root {
   color-scheme: light dark;
-  --page: light-dark(#eef3f0, #0d1513);
-  --surface: light-dark(#ffffff, #15211e);
-  --sunken: light-dark(#f4f8f6, #101a17);
-  --ink: light-dark(#13231e, #e9f2ee);
-  --ink-2: light-dark(#566861, #9bb0a8);
-  --line: light-dark(#dde6e1, #263630);
-  --accent: light-dark(#0f5c4a, #6fd6ae);
-  --on-accent: light-dark(#ffffff, #0b2019);
-  --soft: light-dark(#dcf0e8, #1c3a31);
-  --hero: light-dark(#0d3b31, #10453a);
-  --hero-ink: #f1fbf6;
-  --hero-ink-2: #b3d3c7;
-  --hero-track: #1f5a4c;
-  --mint: #7fe0b8;
-  --honey: #ffce6b;
-  --coral: #ff9d7a;
-  --bad: light-dark(#b3291f, #ff9384);
-  --good: light-dark(#006c10, #53c556);
-  --critical: #dc3c3d;
-  --warning: #fbb315;
-  --c1: light-dark(#257de0, #338ced);
-  --c2: light-dark(#f47230, #e76624);
-  --c3: light-dark(#00b894, #00a888);
-  --c4: light-dark(#f2a600, #d28e05);
-  --c5: light-dark(#ee7fac, #e24d8b);
-  --c6: light-dark(#008a17, #0aac23);
-  --c7: light-dark(#6a4ce2, #9887ef);
-  --c8: light-dark(#ec4647, #eb6263);
-  --c0: light-dark(#8d9b95, #788a83);
+  /* Slate does most of the work. Green marks what you can act on and what is current. */
+  --page: light-dark(#f4f6f5, #0e1311);
+  --surface: light-dark(#ffffff, #141b18);
+  --sunken: light-dark(#eef2f0, #1c2521);
+  --ink: light-dark(#18221e, #e6ece9);
+  --ink-2: light-dark(#5b6b66, #99a8a2);
+  --line: light-dark(#e1e7e4, #232d29);
+  /* Boxes and buttons need to be found, so their edge is a step stronger than a rule. */
+  --edge: light-dark(#c5cfcb, #37443f);
+  /* On track, in charts. */
+  --going: light-dark(#4f8a6b, #6aa888);
+  --accent: light-dark(#1f4d3c, #8cc5a8);
+  --on-accent: light-dark(#ffffff, #10211a);
+  --soft: light-dark(#e6efea, #1d2d26);
+  /* The one dark panel on a page, for the one number that matters most. */
+  --hero: light-dark(#1f4d3c, #1a3d30);
+  --hero-ink: #f4f8f6;
+  --hero-ink-2: #bccfc5;
+  --hero-track: #3a6654;
+  --hero-fill: #a9cfbb;
+  --hero-warn: #e6c27a;
+  --hero-bad: #f3b19f;
+  /*
+   * Signals, never decoration. Each has one meaning, and always comes with a word or an icon.
+   * The base sits around green, so the two warm ones come from across the colour wheel and stand out.
+   *   slate: just so you know    green: good             pine: needs you
+   *   sage: done for you         ochre: careful          brick: over, a problem, or deleting
+   */
+  --good-soft: light-dark(#e2eee7, #1c3027);
+  --bad-soft: light-dark(#f7e8e4, #38221c);
+  --sage: light-dark(#dfe9e2, #28362e);
+  --sage-ink: light-dark(#46604f, #b3ccbd);
+  --bad: light-dark(#a8432f, #ec9c87);
+  --good: light-dark(#3a7054, #86bd9f);
+  --critical: light-dark(#a8432f, #d0705a);
+  --warning: light-dark(#b9852b, #cfa04d);
+  --flag: light-dark(#f5ecd3, #342c18);
+  --flag-ink: light-dark(#6d4f0e, #e4c480);
+  --scrim: rgb(13 22 20 / 0.45);
+  /* Everything that isn't current or selected in a chart. */
+  --rest: light-dark(#a9b5b0, #46544f);
+  /* Categories: shades of green and slate, told apart by how dark they are. The name is always beside them. */
+  --c1: light-dark(#1f4d3c, #8cc5a8);
+  --c2: light-dark(#6f9c84, #4f8a6b);
+  --c3: light-dark(#46544f, #c3cfca);
+  --c4: light-dark(#a3bfaf, #2f5e4a);
+  --c5: light-dark(#74847e, #74847e);
+  --c6: light-dark(#3f7359, #b5d3c3);
+  --c7: light-dark(#a9b5b0, #566661);
+  --c8: light-dark(#c9dacf, #3f7359);
+  --c0: light-dark(#d0d8d5, #38443f);
 }
 
 @theme inline {
+  --radius-card: 0px;
+  --radius-control: 2px;
   --font-sans: 'Schibsted Grotesk Variable', system-ui, sans-serif;
   --color-page: var(--page);
   --color-surface: var(--surface);
@@ -43,28 +67,45 @@
   --color-ink: var(--ink);
   --color-ink-2: var(--ink-2);
   --color-line: var(--line);
+  --color-edge: var(--edge);
   --color-accent: var(--accent);
   --color-on-accent: var(--on-accent);
   --color-soft: var(--soft);
   --color-bad: var(--bad);
   --color-good: var(--good);
+  --color-good-soft: var(--good-soft);
+  --color-bad-soft: var(--bad-soft);
+  --color-sage: var(--sage);
+  --color-sage-ink: var(--sage-ink);
+  --color-flag: var(--flag);
+  --color-flag-ink: var(--flag-ink);
 }
+
+/*
+ * Thin rules that fade out. They sit in the background, so nothing shifts and a hover colour shows under them.
+ * rules: between rows. rules-x: between columns. rule-b: under a heading.
+ */
+@utility rules { & > * + * { background-image: linear-gradient(to right, var(--rule, var(--line)) 55%, transparent); background-size: 100% 1px; background-repeat: no-repeat; } }
+@utility rules-x { & > * + * { background-image: linear-gradient(to bottom, transparent, var(--rule, var(--line)) 25% 75%, transparent); background-size: 1px 100%; background-repeat: no-repeat; } }
+@utility rule-b { background-image: linear-gradient(to right, var(--edge), transparent); background-size: 100% 1px; background-repeat: no-repeat; background-position: bottom; }
 
 @layer base {
   body { @apply bg-page text-ink font-sans antialiased; }
   button, select, input[type='checkbox'], summary, label { cursor: pointer; }
+  html { -webkit-tap-highlight-color: color-mix(in srgb, var(--accent) 18%, transparent); accent-color: var(--accent); }
+  ::selection { background: color-mix(in srgb, var(--accent) 28%, transparent); }
   :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
   h1, h2, h3 { text-wrap: balance; }
 }
 
-.react-grid-item.react-grid-placeholder { background: var(--accent); opacity: 0.16; border-radius: 18px; }
-.react-grid-item.react-draggable-dragging { filter: drop-shadow(0 14px 22px rgb(8 40 32 / 0.22)); }
+.react-grid-item.react-grid-placeholder { background: var(--accent); opacity: 0.14; border-radius: 0; }
+.react-grid-item.react-draggable-dragging { filter: drop-shadow(0 8px 16px rgb(12 22 19 / 0.16)); }
 .editing .react-grid-item { user-select: none; -webkit-user-select: none; }
 .editing:not(.touch) .react-grid-item { cursor: grab; }
 .touch .react-grid-item > .react-resizable-handle { width: 48px; height: 48px; }
 .react-grid-item > .react-resizable-handle { width: 36px; height: 36px; opacity: 1; z-index: 5; touch-action: none; }
-.react-grid-item > .react-resizable-handle::after { right: 9px; bottom: 9px; width: 11px; height: 11px; border-color: var(--accent); border-width: 0 3px 3px 0; border-bottom-right-radius: 5px; }
-.hero-handle > .react-resizable-handle::after { border-color: var(--mint); }
+.react-grid-item > .react-resizable-handle::after { right: 9px; bottom: 9px; width: 11px; height: 11px; border-color: var(--accent); border-width: 0 3px 3px 0; border-bottom-right-radius: 0; }
+.hero-handle > .react-resizable-handle::after { border-color: var(--hero-fill); }
 
 @media (prefers-reduced-motion: reduce) {
   *, ::before, ::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; }

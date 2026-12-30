@@ -80,7 +80,9 @@ export interface Suggestion {
   drop: number[]
 }
 export type Decision = 'mine' | 'new' | 'both'
-export interface RuleResult { id: number; updated: number; toCheck: number }
+/** A change that can still be undone, and what it did in a few words. */
+export interface Change { id: number; summary: string; at: string }
+export interface RuleResult { id: number; updated: number; toCheck: number; change: Change }
 
 export type RenewalCadence = 'weekly' | 'monthly' | 'yearly'
 /** What the person said about a repeating charge. A cadence is only set when they added it themselves. */
@@ -100,6 +102,8 @@ export interface Renewal {
   /** The expected charge never came, so it has probably stopped. */
   ended: boolean
   chargedAfterCancel: boolean
+  /** Rent, a loan or another cost already on the Plan page, so it isn't counted as a subscription. */
+  bill: boolean
   /** What a year costs at the current price. */
   yearlyCents: number
   /** Paid so far, going back to the first charge in the imported files. */
@@ -205,8 +209,8 @@ export interface Snapshot {
   suggestions: Suggestion[]
   renewals: RenewalMark[]
   dismissedAlerts: string[]
-  /** The latest rule or review change that can still be undone. */
-  lastChange: { id: number; summary: string; at: string } | null
+  /** The latest change to sorting that can still be undone. */
+  lastChange: Change | null
   transactions: Txn[]
   imports: ImportRecord[]
   plan: Plan
@@ -215,11 +219,20 @@ export interface Snapshot {
   inbox: InboxState | null
 }
 
-export interface InboxDone { filename: string; at: string; /** Null when it was skipped. */ added: number | null }
+export interface InboxDone {
+  filename: string
+  at: string
+  /** Null when it was skipped. */
+  added: number | null
+  /** Set when the file came in by itself and nobody has been told yet. */
+  news?: number
+}
 export interface InboxState {
   problem: string | null
   waiting: { id: string; filename: string; reason: string; canReview: boolean }[]
   last: InboxDone | null
+  /** Files that came in by themselves since the person last said they'd seen them. */
+  news: { files: number; added: number; /** How many of those were changed by hand since. */ touched: number }
 }
 
 export type DateOrder = 'mdy' | 'dmy'

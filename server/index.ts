@@ -15,7 +15,9 @@ const app = createApp(store, inbox)
 const scan = () => { try { inbox?.scan() } catch (e) { console.error(e) } }
 scan()
 const timer = inbox && setInterval(scan, 15_000)
-app.use('*', serveStatic({ root: './dist/web' }))
+// Built files have their contents in their name, so a browser can keep them for good.
+app.use('/assets/*', serveStatic({ root: './dist/web', onFound: (_, c) => c.header('Cache-Control', 'public, max-age=31536000, immutable') }))
+app.use('*', serveStatic({ root: './dist/web', onFound: (_, c) => c.header('Cache-Control', 'no-cache') }))
 
 const port = Number(process.env.PORT ?? 3000)
 // Private by default. The container sets HOST, and compose only publishes it on the server's own loopback address.

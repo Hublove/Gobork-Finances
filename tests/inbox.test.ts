@@ -30,12 +30,26 @@ describe('bank file folder', () => {
     settle()
     expect(inbox.state()).toMatchObject({ waiting: [], last: { filename: 'dec.csv', added: 1 } })
     expect(s.transactions()).toHaveLength(3)
+    expect(inbox.state().news).toEqual({ files: 1, added: 1, touched: 0 })
     // Renamed, restarted, or removed on purpose: the same contents never come back.
     s.deleteImport(s.imports()[0]!.id)
     save('copy.csv', file('11/26/2026,ESSO,40.00', '12/18/2026,ESSO,30.00'))
     inbox = new Inbox(s, dir)
     settle()
     expect(s.transactions()).toHaveLength(2)
+  })
+  it('takes back what it added by itself, when asked', () => {
+    save('nov.csv', first)
+    settle()
+    const w = inbox.state().waiting[0]!
+    s.import(inbox.read(w.id)!)
+    inbox.settle(w.id, 2)
+    expect(inbox.state().news.files).toBe(0)
+    save('dec.csv', file('12/18/2026,ESSO,30.00'))
+    settle()
+    s.inboxSeenNews(true)
+    expect(s.transactions()).toHaveLength(2)
+    expect(inbox.state().news.files).toBe(0)
   })
   it('leaves a file alone while it is still being copied', () => {
     s.import({ text: first, filename: 'a.csv' })
