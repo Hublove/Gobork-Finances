@@ -13,6 +13,7 @@ bank-files/*
 *.xlsx
 *.qfx
 *.ofx
+*.pdf
 *.db
 *.db-*
 *.sqlite*

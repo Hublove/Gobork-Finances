@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { activeRenewals, findRenewals, renewalAlerts } from '../shared/renewals.ts'
-import type { Txn } from '../shared/types.ts'
+import { activeRenewals, findRenewals, renewalAlerts, subscriptions } from '../shared/renewals.ts'
+import { EMPTY_PLAN, type Txn } from '../shared/types.ts'
 
 let id = 0
 const t = (date: string, cents: number, merchant: string): Txn => ({ id: ++id, accountId: 1, importId: 1, date, description: merchant, merchant, amountCents: -cents, category: 'fun', categorySource: 'guess', categoryRuleId: null, tags: [], locked: false })
@@ -14,6 +14,13 @@ describe('renewing expenses', () => {
   it('needs three charges, or two from a well known name', () => {
     expect(findRenewals(monthly('Corner Shop', 999, 999), [], today)).toHaveLength(0)
     expect(findRenewals(monthly('Netflix.com', 999, 999), [], today)).toHaveLength(1)
+  })
+  it('keeps planned bills apart from subscriptions, and out of the alerts', () => {
+    const plan = { ...EMPTY_PLAN, bills: [{ id: 'r', name: 'Rent', amountCents: 100000, cadence: 'monthly' as const, match: 'landlord' }] }
+    const all = findRenewals([...monthly('Landlord', 100000, 100000, 100000), ...monthly('Pixelpad', 999, 999, 999)], [], today, plan)
+    expect(all.map((r) => [r.name, r.bill]).sort()).toEqual([['Landlord', true], ['Pixelpad', false]])
+    expect(subscriptions(all).map((r) => r.name)).toEqual(['Pixelpad'])
+    expect(renewalAlerts(all, [], '2027-01-07').every((a) => a.key.startsWith('pixelpad'))).toBe(true)
   })
   it('ignores ordinary shopping', () => {
     expect(findRenewals([t('2026-12-01', 5000, 'Loblaws'), t('2026-12-05', 2000, 'Loblaws'), t('2026-12-19', 9000, 'Loblaws')], [], today)).toHaveLength(0)

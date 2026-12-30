@@ -46,9 +46,9 @@ BANK_FILES=/srv/share/bank-files
 - **Import** reads AMEX, Wealthsimple and CIBC files, shows what it understood, and saves nothing until you say so. Rows you already have are ignored.
 - **Not counted as spending:** card payments and money moved between your own accounts. They stay visible under Purchases.
 - **Dashboard** components each have their own accounts, dates, filters and grouping. Desktop, tablet and phone keep separate layouts.
-- **Rules** set a category or add tags, on old and new purchases. Anything you changed by hand is never overwritten. It goes to "Check these" instead. Rule changes can be undone.
+- **Rules** set a category or add tags, on old and new purchases. Anything you changed by hand is never overwritten. It goes to "Check these" instead. Changes can be undone, newest first, including your own edits.
 - **Student loan:** type the balance once. Payments after that date come off it, after any interest.
-- **Renewals** are spotted from charges that repeat weekly, monthly or yearly.
+- **Renewals** are spotted from charges that repeat weekly, monthly or yearly. Rent and other bills from **Plan** are listed apart, so the total is subscriptions only.
 
 ### Bank file formats
 

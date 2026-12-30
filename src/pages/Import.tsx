@@ -5,19 +5,17 @@ import { fmtDate } from '../../shared/dates.ts'
 import type { ImportOptions, ImportPreview } from '../../shared/types.ts'
 import { Button, Card, cn, Dot, Field, Input, PageTitle, Select, TagPill } from '../components/ui.tsx'
 import { money, plural } from '../format.ts'
-import { useApp } from '../state.tsx'
+import { useApp, type PendingFile as Pending } from '../state.tsx'
 
 const HOW = [
   { bank: 'AMEX', steps: 'On the website, open Statements & Activity, choose Download, then CSV.' },
   { bank: 'Wealthsimple', steps: 'On the website, open Profile, then Documents, Generate document, Custom activity statement, and Download CSV. For the credit card, open the card and choose Download activities.' },
-  { bank: 'CIBC', steps: 'On the website, choose Download Transactions from the menu, pick the account and dates, then the CSV or spreadsheet format.' },
+  { bank: 'CIBC', steps: 'On the website, choose Download Transactions from the menu, pick the account and dates, then CSV.' },
 ]
 const GUESSED = { amex: 'AMEX', wealthsimple: 'Wealthsimple', cibc: 'CIBC' }
-interface Pending { inboxId?: string; options: ImportOptions; preview: ImportPreview | null; error: string }
 
 export function Import() {
-  const { data, call, change, refresh, category, tag } = useApp()
-  const [files, setFiles] = useState<Pending[]>([])
+  const { data, call, change, refresh, category, tag, files, setFiles } = useApp()
   const [over, setOver] = useState(false)
   const [busy, setBusy] = useState(false)
   const [undoId, setUndoId] = useState<number | null>(null)
@@ -74,7 +72,7 @@ export function Import() {
       <div onDragOver={(e: DragEvent) => { e.preventDefault(); setOver(true) }} onDragLeave={() => setOver(false)} onDrop={(e: DragEvent) => { e.preventDefault(); setOver(false); void add(e.dataTransfer.files) }}
         className={cn('rounded-[18px] border-2 border-dashed p-10 text-center transition-colors', over ? 'border-accent bg-soft' : 'border-line bg-surface')}>
         <FileUp size={32} className="mx-auto text-accent" />
-        <p className="mt-3 text-lg font-semibold">Drop your bank files here</p>
+        <p className="mt-3 text-lg font-semibold"><span className="pointer-coarse:hidden">Drop your bank files here</span><span className="hidden pointer-coarse:inline">Add your bank files</span></p>
         <p className="mt-1 text-ink-2">AMEX, Wealthsimple or CIBC, as CSV. Overlapping dates are fine.</p>
         <Button look="solid" className="mt-5" disabled={busy} onClick={() => input.current?.click()}>Choose files</Button>
         <input ref={input} type="file" accept=".csv,text/csv,.txt" multiple hidden onChange={(e) => void add(e.target.files)} />
@@ -94,7 +92,7 @@ export function Import() {
             {f.error && <p className="mt-3 flex gap-2 font-medium text-bad"><TriangleAlert size={20} className="shrink-0" />{f.error}</p>}
             {p && <>
               <div className="my-4 grid grid-cols-2 gap-3 sm:grid-cols-4">{[['New', String(p.newRows)], ['Already here', String(p.duplicates)], ['Money out', money(p.outCents)], ['Money in', money(p.inCents)]].map(([k, v]) => <div key={k} className="rounded-xl bg-sunken p-3"><p className="text-sm text-ink-2">{k}</p><p className="text-lg font-semibold">{v}</p></div>)}</div>
-              {p.warnings.map((w) => <p key={w} className="mb-2 flex gap-2 rounded-xl p-3 text-[15px] font-medium text-[#3d2a00]" style={{ background: 'var(--honey)' }}><TriangleAlert size={19} className="shrink-0" />{w}</p>)}
+              {p.warnings.map((w) => <p key={w} className="mb-2 flex gap-2 rounded-xl p-3 text-[15px] font-medium text-(--honey-ink)" style={{ background: 'var(--honey)' }}><TriangleAlert size={19} className="shrink-0" />{w}</p>)}
               <p className="mb-1 text-sm font-semibold">Does this look right?</p>
               <ul className="divide-y divide-line">{p.sample.map((r, j) => <li key={j} className="flex items-center gap-3 py-2 text-[15px]"><span className="w-14 shrink-0 text-ink-2">{fmtDate(r.date)}</span><span className="min-w-0 flex-1 truncate font-medium">{r.merchant}</span><span className="hidden items-center gap-2 text-sm text-ink-2 sm:flex"><Dot color={category(r.category)?.color} />{category(r.category)?.name}{r.tags.map((t) => <TagPill key={t}>{tag(t)?.name}</TagPill>)}</span><span className={cn('w-24 text-right font-semibold', r.amountCents > 0 && 'text-good')}>{r.amountCents > 0 ? '+' : '−'}{money(Math.abs(r.amountCents))}</span></li>)}</ul>
               {p.skipped.length > 0 && <details className="mt-3 text-[15px]"><summary className="font-semibold text-accent">{plural(p.skipped.length, 'line')} left out</summary><ul className="mt-1 text-ink-2">{p.skipped.slice(0, 50).map((s) => <li key={s.line}>Line {s.line}: {s.reason}.</li>)}</ul></details>}

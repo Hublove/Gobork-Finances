@@ -3,7 +3,7 @@ import { useState } from 'react'
 import { COLS, GROUPS, MAX_ROWS, RANGES, isSpendCategory, type GridSize, type Query, type View, type Widget } from '../../shared/types.ts'
 import { useApp } from '../state.tsx'
 import { fromKind, KINDS, kindOf, titleOf } from '../widgets.ts'
-import { Button, Chips, cn, Field, Input, MoneyInput, Select, Sheet } from './ui.tsx'
+import { Button, Chips, cn, Field, hasMistake, Input, MoneyInput, Select, Sheet } from './ui.tsx'
 import { RANGE_NAMES, ViewBody } from './views.tsx'
 
 const ICONS: Record<View, typeof Hash> = { number: Hash, bars: ChartNoAxesColumnDecreasing, share: SquareSplitHorizontal, time: ChartColumn, calendar: CalendarDays, list: List, budgets: Gauge, renewals: RefreshCw, left: Banknote, loan: GraduationCap }
@@ -51,7 +51,7 @@ export function ConfigSheet({ start, isNew, grid, onClose, onSave, onCopy, onRem
   const box = w[grid]
   const hero = w.view === 'left'
   return (
-    <Sheet open onClose={onClose} title={isNew ? kind.name : 'Customize'} footer={<><Button look="solid" className="flex-1" onClick={() => onSave(w)}>{isNew ? 'Add to dashboard' : 'Save'}</Button><Button onClick={onClose}>Cancel</Button></>}>
+    <Sheet open onClose={onClose} edited={JSON.stringify(w) !== JSON.stringify(start)} title={isNew ? kind.name : 'Customize'} footer={<><Button look="solid" className="flex-1" onClick={(e) => { if (!hasMistake(e.currentTarget)) onSave(w) }}>{isNew ? 'Add to dashboard' : 'Save'}</Button><Button onClick={onClose}>Cancel</Button></>}>
       <div className="space-y-6">
         <div className={cn('flex flex-col rounded-[18px] p-4', !hero && 'bg-surface')} style={{ height: w.view === 'number' || w.view === 'loan' ? 124 : 230, ...(hero ? { background: 'var(--hero)', color: 'var(--hero-ink)' } : {}) }}>
           {!hero && <p className="mb-2 truncate text-[15px] font-semibold">{titleOf(w, data)}</p>}
@@ -72,7 +72,7 @@ export function ConfigSheet({ start, isNew, grid, onClose, onSave, onCopy, onRem
         </div>}
         {asks('group') && <Field label="Compare by"><Select value={q.groupBy} onChange={(e) => ask({ groupBy: e.target.value as Query['groupBy'] })}>{GROUPS.map((g) => <option key={g} value={g}>{{ category: 'Category', merchant: 'Place', account: 'Account', tag: 'Tag' }[g]}</option>)}</Select></Field>}
         {asks('bucket') && <Field label="One bar for each"><Select value={q.bucket} onChange={(e) => ask({ bucket: e.target.value as Query['bucket'] })}><option value="day">Day</option><option value="week">Pay week</option><option value="month">Month</option></Select></Field>}
-        {asks('sort') && <Field label="Order"><Select value={q.sort} onChange={(e) => ask({ sort: e.target.value as Query['sort'] })}><option value="newest">Newest first</option><option value="biggest">Biggest first</option></Select></Field>}
+        {asks('sort') && <Field label="Order"><Select value={q.sort} onChange={(e) => ask({ sort: e.target.value as Query['sort'] })}><option value="newest">Newest first</option><option value="biggest">Biggest first, without bills</option></Select></Field>}
 
         {(asks('filters') || asks('accounts')) && <div><p className="mb-1.5 text-sm font-semibold">Accounts <span className="font-normal text-ink-2">{q.accounts.length ? '' : '(all)'}</span></p><Chips options={data.accounts} value={q.accounts} onChange={(accounts) => ask({ accounts })} empty="Your accounts show up here after an import." /></div>}
         {((asks('filters') && q.measure !== 'income') || asks('categories')) && <div><p className="mb-1.5 text-sm font-semibold">Categories <span className="font-normal text-ink-2">{q.categories.length ? '' : '(all)'}</span></p><Chips options={data.categories.filter((c) => isSpendCategory(c.id) || q.measure === 'net')} value={q.categories} onChange={(categories) => ask({ categories })} /></div>}

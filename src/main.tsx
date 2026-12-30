@@ -9,7 +9,7 @@ createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <MotionConfig reducedMotion="user">
       <App />
-      <Toaster position="top-center" toastOptions={{ style: { background: 'var(--ink)', color: 'var(--page)', border: 'none', fontFamily: 'inherit' } }} />
+      <Toaster position="top-center" toastOptions={{ style: { background: 'var(--ink)', color: 'var(--page)', border: 'none', fontFamily: 'inherit', pointerEvents: 'auto' }, actionButtonStyle: { background: 'var(--page)', color: 'var(--ink)', height: 32, padding: '0 12px', fontWeight: 600 } }} />
     </MotionConfig>
   </StrictMode>,
 )

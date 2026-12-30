@@ -1,20 +1,16 @@
 import { Pencil, Plus, Trash2, Undo2 } from 'lucide-react'
 import { useState } from 'react'
 import { fmtDate } from '../../shared/dates.ts'
-import { FIXED_CATEGORIES, isSpendCategory, type Category, type Decision, type Rule, type Suggestion, type Txn } from '../../shared/types.ts'
+import { FIXED_CATEGORIES, isSpendCategory, type Category, type Change, type Decision, type Rule, type Suggestion, type Txn } from '../../shared/types.ts'
 import { blankRule, NewTag, RuleSheet } from '../components/Txns.tsx'
-import { Button, Card, cn, Dot, Field, Input, MoneyInput, PageTitle, Select, Sheet, TagPill } from '../components/ui.tsx'
+import { Button, Card, cn, Dot, Field, hasMistake, Input, MoneyInput, PageTitle, Select, Sheet, TagPill } from '../components/ui.tsx'
 import { colorVar, money, plural } from '../format.ts'
-import { toast } from 'sonner'
 import { useApp } from '../state.tsx'
 
 function useDecide() {
-  const { change, undo, call } = useApp()
+  const { change, offerUndo } = useApp()
   return async (ids: number[], decision: Decision) => {
-    const r = await change<{ count: number }>('POST', '/review', { ids, decision })
-    if (!r) return
-    const { lastChange } = await call<{ lastChange: { id: number; summary: string } | null }>('GET', '/snapshot')
-    if (lastChange) toast.success(`${lastChange.summary}.`, { duration: 10_000, action: { label: 'Undo', onClick: () => void undo(lastChange.id) } })
+    offerUndo((await change<{ change: Change | null }>('POST', '/review', { ids, decision }))?.change)
   }
 }
 
@@ -50,7 +46,7 @@ function CheckThese() {
         <div><h2 className="text-xl font-semibold">Check these</h2><p className="text-[15px] text-ink-2">You changed {ids.length === 1 ? 'this' : `these ${ids.length}`} by hand, and a rule now says something else.</p></div>
         {groups.size > 1 && <div className="flex flex-wrap items-center gap-2"><span className="text-sm font-semibold">All {ids.length}:</span><Choices small ids={ids} both={data.suggestions.some((s) => s.add.length)} /></div>}
       </div>
-      <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-3 lg:grid-cols-2 lg:gap-x-9">
         {[...groups].map(([key, items]) => {
           const { t, s } = items[0]!
           const next = after(t, s)
@@ -76,11 +72,11 @@ function CategorySheet({ start, onClose }: { start: Category; onClose: () => voi
   const fixed = (FIXED_CATEGORIES as readonly string[]).includes(start.id)
   const used = data.transactions.filter((t) => t.category === start.id).length
   return (
-    <Sheet open onClose={onClose} title={exists ? start.name : 'New category'} footer={<><Button look="solid" className="flex-1" disabled={!c.name.trim()} onClick={async () => { if (await change('PUT', `/categories/${c.id}`, c)) onClose() }}>Save</Button><Button onClick={onClose}>Cancel</Button></>}>
+    <Sheet open onClose={onClose} edited={JSON.stringify(c) !== JSON.stringify(start)} title={exists ? start.name : 'New category'} footer={<><Button look="solid" className="flex-1" disabled={!c.name.trim()} onClick={async (e) => { if (!hasMistake(e.currentTarget) && (await change('PUT', `/categories/${c.id}`, c))) onClose() }}>Save</Button><Button onClick={onClose}>Cancel</Button></>}>
       <div className="space-y-6">
         <Field label="Name"><Input value={c.name} maxLength={40} onChange={(e) => setC({ ...c, name: e.target.value })} /></Field>
         {isSpendCategory(c.id) && <div className="grid grid-cols-2 gap-3"><Field label="Budget" hint="Leave empty for none"><MoneyInput value={c.budgetCents} onValue={(budgetCents) => setC((x) => ({ ...x, budgetCents }))} /></Field><Field label="Each"><Select value={c.budgetPeriod} onChange={(e) => setC({ ...c, budgetPeriod: e.target.value as Category['budgetPeriod'] })}><option value="week">Pay week</option><option value="month">Month</option></Select></Field></div>}
-        {isSpendCategory(c.id) && <div><p className="mb-2 text-sm font-semibold">Colour</p><div className="flex flex-wrap gap-2">{[1, 2, 3, 4, 5, 6, 7, 8, null].map((n) => <button key={n ?? 0} type="button" aria-label={n ? `Colour ${n}` : 'Grey'} aria-pressed={c.color === n} onClick={() => setC({ ...c, color: n })} className={cn('size-10 rounded-full', c.color === n && 'ring-2 ring-ink ring-offset-2 ring-offset-page')} style={{ background: colorVar(n) }} />)}</div></div>}
+        {isSpendCategory(c.id) && <div><p className="mb-2 text-sm font-semibold">Colour</p><div className="flex flex-wrap gap-2">{[1, 2, 3, 4, 5, 6, 7, 8, null].map((n) => <button key={n ?? 0} type="button" aria-label={n ? `Colour ${n}` : 'Grey'} aria-pressed={c.color === n} onClick={() => setC({ ...c, color: n })} className={cn('size-10 rounded-full pointer-coarse:size-11', c.color === n && 'ring-2 ring-ink ring-offset-2 ring-offset-page')} style={{ background: colorVar(n) }} />)}</div></div>}
         {exists && !fixed && (sure
           ? <div className="rounded-2xl bg-surface p-4"><p className="font-medium">Delete {start.name}? {used > 0 && `${plural(used, 'purchase')} will be sorted again without it.`}</p><div className="mt-3 flex gap-2"><Button size="sm" look="bad" onClick={async () => { if (await change('DELETE', `/categories/${c.id}`)) onClose() }}>Delete it</Button><Button size="sm" onClick={() => setSure(false)}>Keep it</Button></div></div>
           : <Button look="bad" onClick={() => setSure(true)}><Trash2 size={17} />Delete category</Button>)}
@@ -94,10 +90,10 @@ function RuleLine({ r, onEdit }: { r: Rule; onEdit: () => void }) {
   const extra = [r.accountId !== null && data.accounts.find((a) => a.id === r.accountId)?.name, r.direction !== 'any' && (r.direction === 'out' ? 'money out' : 'money in'), r.minCents !== null && `${money(r.minCents)} or more`, r.maxCents !== null && `${money(r.maxCents)} or less`].filter(Boolean).join(', ')
   return (
     <li className={cn('flex items-center gap-3 py-3', !r.enabled && 'opacity-60')}>
-      <input type="checkbox" className="size-5 accent-(--accent)" checked={r.enabled} aria-label={`Rule for ${r.text || extra} is on`} onChange={() => void saveRule({ ...r, enabled: !r.enabled })} />
+      <label className="-my-1 -ml-2 grid size-10 shrink-0 place-items-center pointer-coarse:size-11"><input type="checkbox" className="size-5 accent-(--accent)" checked={r.enabled} aria-label={`Rule for ${r.text || extra} is on`} onChange={() => void saveRule({ ...r, enabled: !r.enabled })} /></label>
       <div className="min-w-0 flex-1"><p className="truncate font-medium">{r.text || 'Any place'}{extra && <span className="font-normal text-ink-2">, {extra}</span>}</p><p className="mt-1 flex flex-wrap items-center gap-2 text-sm">{r.category && <span className="inline-flex items-center gap-1.5"><Dot color={category(r.category)?.color} />{category(r.category)?.name}</span>}{r.tags.map((t) => <TagPill key={t}>{tag(t)?.name}</TagPill>)}</p></div>
-      <Button look="ghost" size="icon" aria-label="Edit rule" onClick={onEdit}><Pencil size={17} /></Button>
-      <Button look="ghost" size="icon" aria-label="Delete rule" onClick={() => void deleteRule(r.id)}><Trash2 size={17} /></Button>
+      <Button look="ghost" size="icon" aria-label={`Edit rule for ${r.text || extra}`} onClick={onEdit}><Pencil size={17} /></Button>
+      <Button look="ghost" size="icon" aria-label={`Delete rule for ${r.text || extra}`} onClick={() => void deleteRule(r.id)}><Trash2 size={17} /></Button>
     </li>
   )
 }
@@ -110,7 +106,8 @@ export function Sorting() {
   const uses = (id: number) => data.transactions.filter((t) => t.tags.some((x) => x.id === id)).length
   return (
     <>
-      <PageTitle aside={data.lastChange && <Button onClick={() => void undo(data.lastChange!.id)} title={data.lastChange.summary}><Undo2 size={17} />Undo last change</Button>}>Budgets and rules</PageTitle>
+      <PageTitle>Budgets and rules</PageTitle>
+      {data.lastChange && <div className="-mt-2 mb-6 flex flex-wrap items-center gap-x-3 gap-y-2 text-[15px]"><p className="text-ink-2">Last change: <span className="font-medium text-ink">{data.lastChange.summary}</span></p><Button size="sm" onClick={() => void undo(data.lastChange!.id)}><Undo2 size={16} />Undo it</Button></div>}
       <CheckThese />
       <div className="grid grid-cols-1 gap-9 lg:grid-cols-2">
         <section>
@@ -128,7 +125,7 @@ export function Sorting() {
           <section>
             <h2 className="mb-3 text-xl font-semibold">Tags</h2>
             <Card>
-              {data.tags.length > 0 && <ul className="mb-4 flex flex-wrap gap-2">{data.tags.map((t) => <li key={t.id} className="inline-flex min-h-9 items-center gap-2 rounded-full bg-soft pl-3.5 pr-1 text-[15px] font-medium text-accent">{t.name}<span className="text-sm font-normal text-ink-2">{uses(t.id)}</span><button type="button" aria-label={`Delete tag ${t.name}`} className="grid size-8 place-items-center rounded-full hover:bg-surface" onClick={() => setTagToDelete(t.id)}><Trash2 size={14} /></button></li>)}</ul>}
+              {data.tags.length > 0 && <ul className="mb-4 flex flex-wrap gap-2">{data.tags.map((t) => <li key={t.id} className="inline-flex min-h-9 items-center gap-2 rounded-full bg-soft pl-3.5 pr-1 pointer-coarse:pr-0 text-[15px] font-medium text-accent">{t.name}<span className="text-sm font-normal text-ink-2">{uses(t.id)}</span><button type="button" aria-label={`Delete tag ${t.name}`} className="grid size-8 place-items-center rounded-full hover:bg-surface pointer-coarse:size-11" onClick={() => setTagToDelete(t.id)}><Trash2 size={14} /></button></li>)}</ul>}
               {tagToDelete !== null && <div className="mb-4 rounded-xl bg-sunken p-3"><p className="font-medium">Delete {data.tags.find((t) => t.id === tagToDelete)?.name}? It comes off {plural(uses(tagToDelete), 'purchase')} and can't be undone.</p><div className="mt-2 flex gap-2"><Button size="sm" look="bad" onClick={async () => { await change('DELETE', `/tags/${tagToDelete}`); setTagToDelete(null) }}>Delete it</Button><Button size="sm" onClick={() => setTagToDelete(null)}>Keep it</Button></div></div>}
               <NewTag onMade={() => {}} />
             </Card>

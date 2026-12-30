@@ -3,10 +3,10 @@ import { useState } from 'react'
 import { fmtDate } from '../../shared/dates.ts'
 import { renewalKey } from '../../shared/renewals.ts'
 import { matches } from '../../shared/rules.ts'
-import { isSpendCategory, type Rule, type Tag, type Txn } from '../../shared/types.ts'
+import { isSpendCategory, type Change, type Rule, type Tag, type Txn } from '../../shared/types.ts'
 import { money, plural } from '../format.ts'
 import { useApp } from '../state.tsx'
-import { Button, Chips, cn, Dot, Field, Input, MoneyInput, Select, Sheet, TagPill } from './ui.tsx'
+import { Button, Chips, cn, Dot, Field, hasMistake, Input, MoneyInput, Select, Sheet, TagPill } from './ui.tsx'
 
 export function TxnRow({ t, onClick }: { t: Txn; onClick: () => void }) {
   const { category, tag, data } = useApp()
@@ -55,13 +55,15 @@ export function NewTag({ onMade }: { onMade: (t: Tag) => void }) {
 export const blankRule = (): Omit<Rule, 'id'> => ({ enabled: true, text: '', accountId: null, direction: 'any', minCents: null, maxCents: null, category: null, tags: [] })
 
 function TxnSheet({ t, onClose }: { t: Txn; onClose: () => void }) {
-  const { data, change, tag, category, saveRule, markRenewal, renewals } = useApp()
+  const { data, change, tag, category, saveRule, markRenewal, renewals, offerUndo } = useApp()
   const [offer, setOffer] = useState<Pick<Rule, 'category' | 'tags'> | null>(null)
   const [editRule, setEditRule] = useState(false)
   const path = `/transactions/${t.id}`
   const addToOffer = (patch: { category?: string; tag?: number }) => setOffer((o) => ({ category: patch.category ?? o?.category ?? null, tags: patch.tag ? [...new Set([...(o?.tags ?? []), patch.tag])] : (o?.tags ?? []) }))
   const setTag = async (id: number, on: boolean) => {
-    if (!(await change('PATCH', path, { tag: id, on }))) return
+    const r = await change<{ change: Change }>('PATCH', path, { tag: id, on })
+    if (!r) return
+    offerUndo(r.change)
     if (on) addToOffer({ tag: id })
     else setOffer((o) => { const tags = o?.tags.filter((x) => x !== id) ?? []; return o && (tags.length || o.category) ? { ...o, tags } : null })
   }
@@ -69,7 +71,7 @@ function TxnSheet({ t, onClose }: { t: Txn; onClose: () => void }) {
   const rule = { ...blankRule(), text: t.merchant.replaceAll(',', ' '), ...offer }
   const others = offer ? data.transactions.filter((x) => x.id !== t.id && matches(rule, x)).length : 0
   const what = offer && [offer.category && category(offer.category)?.name, ...offer.tags.map((id) => tag(id)?.name)].filter(Boolean).join(' and ')
-  const renewing = renewals.some((r) => r.txnIds.includes(t.id))
+  const renewing = renewals.find((r) => r.txnIds.includes(t.id))
   return (
     <>
       <Sheet open={!editRule} onClose={onClose} title={t.merchant} description={`${money(Math.abs(t.amountCents))} ${t.amountCents > 0 ? 'in' : 'out'} on ${fmtDate(t.date, { month: 'long', day: 'numeric', year: 'numeric' })}`}>
@@ -80,20 +82,21 @@ function TxnSheet({ t, onClose }: { t: Txn; onClose: () => void }) {
               <div className="mt-3 flex gap-2"><Button look="solid" size="sm" onClick={async () => { if (await saveRule(rule)) setOffer(null) }}>Make it a rule</Button><Button size="sm" look="ghost" onClick={() => setEditRule(true)}>Adjust first</Button></div>
             </div>
           )}
-          <div><p className="mb-2 text-sm font-semibold">Tags</p><Chips options={data.tags} value={on} onChange={(v) => { const id = v.find((x) => !on.includes(x)) ?? on.find((x) => !v.includes(x))!; void setTag(id, v.includes(id)) }} empty="Make your first tag below." /><NewTag onMade={(n) => void setTag(n.id, true)} /></div>
-          <div><p className="mb-2 text-sm font-semibold">Category</p><Chips options={data.categories} value={[t.category]} onChange={async (v) => { const id = v.find((x) => x !== t.category); if (id && (await change('PATCH', path, { category: id }))) addToOffer({ category: id }) }} /></div>
-          {!renewing && t.amountCents < 0 && isSpendCategory(t.category) && <Field label="Does this renew?" hint="It will show under Renewals with its next date."><Select value="" onChange={(e) => e.target.value && void markRenewal(renewalKey(t), 'keep', e.target.value as 'monthly')}><option value="">No</option><option value="weekly">Every week</option><option value="monthly">Every month</option><option value="yearly">Every year</option></Select></Field>}
+          <div><p className="mb-2 text-sm font-semibold">Tags <span className="font-normal text-ink-2">(any number)</span></p><Chips label="Tags" options={data.tags} value={on} onChange={(v) => { const id = v.find((x) => !on.includes(x)) ?? on.find((x) => !v.includes(x))!; void setTag(id, v.includes(id)) }} empty="Make your first tag below." /><NewTag onMade={(n) => void setTag(n.id, true)} /></div>
+          <div><p className="mb-2 text-sm font-semibold">Category <span className="font-normal text-ink-2">(pick one)</span></p><Chips single label="Category, pick one" options={data.categories} value={[t.category]} onChange={async ([id]) => { if (!id || id === t.category) return; const r = await change<{ change: Change }>('PATCH', path, { category: id }); if (r) { offerUndo(r.change); addToOffer({ category: id }) } }} /></div>
+          {!renewing && t.amountCents < 0 && isSpendCategory(t.category) && <Field label="Does this renew?" hint="It will show under Renewals with its next date."><Select value="" onChange={(e) => e.target.value && void markRenewal({ key: renewalKey(t), name: t.merchant }, 'keep', e.target.value as 'monthly')}><option value="">No</option><option value="weekly">Every week</option><option value="monthly">Every month</option><option value="yearly">Every year</option></Select></Field>}
+          {renewing && <p className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-surface p-3 text-[15px]"><span><span className="font-semibold">Renews every {{ weekly: 'week', monthly: 'month', yearly: 'year' }[renewing.cadence]}.</span> {renewing.status === 'cancelled' ? 'You marked it as cancelled.' : 'You can see it under Renewals.'}</span><Button size="sm" onClick={() => void markRenewal(renewing, 'ignored')}>Not a renewal</Button></p>}
           <div className="text-sm text-ink-2"><p>From the bank: {t.description}</p><p className="mt-1">{data.accounts.find((a) => a.id === t.accountId)?.name}</p>
-            {t.locked && <div className="mt-3 flex items-center gap-3"><p className="flex-1">You changed this by hand, so rules leave it alone.</p><Button size="sm" onClick={() => { setOffer(null); void change('PATCH', path, { unlock: true }) }}>Let rules handle it</Button></div>}
+            {t.locked && <div className="mt-3 flex items-center gap-3"><p className="flex-1">You changed this by hand, so rules leave it alone.</p><Button size="sm" onClick={async () => { setOffer(null); offerUndo((await change<{ change: Change }>('PATCH', path, { unlock: true }))?.change) }}>Let rules handle it</Button></div>}
           </div>
         </div>
       </Sheet>
-      {editRule && <RuleSheet start={rule} onClose={() => { setEditRule(false); setOffer(null) }} />}
+      {editRule && <RuleSheet start={rule} onClose={(saved) => { setEditRule(false); if (saved) setOffer(null) }} />}
     </>
   )
 }
 
-export function RuleSheet({ start, onClose }: { start: Omit<Rule, 'id'> & { id?: number }; onClose: () => void }) {
+export function RuleSheet({ start, onClose }: { start: Omit<Rule, 'id'> & { id?: number }; onClose: (saved?: boolean) => void }) {
   const { data, saveRule } = useApp()
   const [r, setR] = useState(start)
   const [busy, setBusy] = useState(false)
@@ -102,8 +105,8 @@ export function RuleSheet({ start, onClose }: { start: Omit<Rule, 'id'> & { id?:
   const hand = hits.filter((t) => t.locked).length
   const ready = (!!r.category || r.tags.length > 0) && (r.text.replace(/[\s,]/g, '') !== '' || r.accountId !== null || r.direction !== 'any' || r.minCents !== null || r.maxCents !== null)
   return (
-    <Sheet open onClose={onClose} title={start.id ? 'Edit rule' : 'New rule'} description="Rules sort purchases you already have and new ones as they come in."
-      footer={<><Button look="solid" className="flex-1" disabled={!ready || busy} onClick={async () => { setBusy(true); if (await saveRule(r)) onClose(); else setBusy(false) }}>Save rule</Button><Button onClick={onClose}>Cancel</Button></>}>
+    <Sheet open onClose={() => onClose()} edited={JSON.stringify(r) !== JSON.stringify(start)} title={start.id ? 'Edit rule' : 'New rule'} description="Rules sort purchases you already have and new ones as they come in."
+      footer={<><Button look="solid" className="flex-1" disabled={!ready || busy} onClick={async (e) => { if (hasMistake(e.currentTarget)) return; setBusy(true); const ok = await saveRule(r); setBusy(false); if (ok) onClose(true) }}>Save rule</Button><Button onClick={() => onClose()}>Cancel</Button></>}>
       <div className="space-y-6">
         <Field label="When the place contains" hint="Separate several with commas."><Input value={r.text} maxLength={200} placeholder="netflix, spotify" onChange={(e) => set({ text: e.target.value })} /></Field>
         <details open={r.accountId !== null || r.direction !== 'any' || r.minCents !== null || r.maxCents !== null}><summary className="text-sm font-semibold text-accent">More conditions</summary>

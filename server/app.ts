@@ -1,17 +1,19 @@
 import { Hono } from 'hono'
 import { bodyLimit } from 'hono/body-limit'
+import { compress } from 'hono/compress'
 import { secureHeaders } from 'hono/secure-headers'
 import type { ImportOptions } from '../shared/types.ts'
 import type { Inbox } from './inbox.ts'
 import { ParseError } from './parse.ts'
 import { sampleStore } from './sample.ts'
 import type { Store } from './store.ts'
-import { Invalid, readAlertId, readCategory, readPlan, readRenewal, readReview, readRule, readTagName, readWidgets } from './validate.ts'
+import { Invalid, readAlertId, readCategory, readPlan, readRenewal, readReview, readRule, readSort, readTagName, readWidgets } from './validate.ts'
 
 export function createApp(real: Store, inbox: Inbox | null = null) {
   const app = new Hono()
   let sample: Store | null = null
 
+  app.use(compress())
   app.use(secureHeaders({
     contentSecurityPolicy: { defaultSrc: ["'self'"], styleSrc: ["'self'", "'unsafe-inline'"], imgSrc: ["'self'", 'data:'], fontSrc: ["'self'", 'data:'], objectSrc: ["'none'"], frameAncestors: ["'none'"], baseUri: ["'self'"] },
   }))
@@ -61,17 +63,29 @@ export function createApp(real: Store, inbox: Inbox | null = null) {
     const { added } = ((await c.req.json()) ?? {}) as { added?: unknown }
     return inbox?.settle(c.req.param('id'), typeof added === 'number' ? added : null) ? c.json({ ok: true }) : c.json({ error: 'That file is no longer waiting. Reload the page.' }, 404)
   })
+  app.post('/api/inbox-news', async (c) => {
+    const { remove } = ((await c.req.json()) ?? {}) as { remove?: unknown }
+    if (c.req.header('x-finances') !== 'sample') real.inboxSeenNews(remove === true)
+    return c.json({ ok: true })
+  })
   app.delete('/api/imports/:id', (c) => { store(c.req.header('x-finances')).deleteImport(Number(c.req.param('id'))); return c.json({ ok: true }) })
   app.patch('/api/transactions/:id', async (c) => {
     const s = store(c.req.header('x-finances'))
     const id = Number(c.req.param('id'))
     const b = (await c.req.json()) as { category?: unknown; tag?: unknown; on?: unknown; unlock?: unknown } | null
     if (!s.db.prepare('SELECT 1 FROM transactions WHERE id = ?').get(id)) return c.json({ error: 'That transaction is gone. Reload the page.' }, 404)
-    if (b?.unlock === true) s.unlock(id)
-    else if (typeof b?.category === 'string' && s.hasCategory(b.category)) s.setCategory(id, b.category)
-    else if (typeof b?.tag === 'number' && s.hasTag(b.tag)) s.setTag(id, b.tag, b.on === true)
-    else throw new Invalid('That category or tag no longer exists')
-    return c.json({ ok: true })
+    if (b?.unlock === true) return c.json({ change: s.unlock(id) })
+    if (typeof b?.category === 'string' && s.hasCategory(b.category)) return c.json({ change: s.setCategory([id], b.category) })
+    if (typeof b?.tag === 'number' && s.hasTag(b.tag)) return c.json({ change: s.setTag(id, b.tag, b.on === true) })
+    throw new Invalid('That category or tag no longer exists')
+  })
+  app.post('/api/sort', async (c) => {
+    const s = store(c.req.header('x-finances'))
+    const { ids, category } = readSort(await c.req.json())
+    if (!s.hasCategory(category)) throw new Invalid('That category or tag no longer exists')
+    const there = ids.filter((id) => s.db.prepare('SELECT 1 FROM transactions WHERE id = ?').get(id))
+    if (!there.length) return c.json({ error: 'Those purchases are gone. Reload the page.' }, 404)
+    return c.json({ change: s.setCategory(there, category) })
   })
   app.put('/api/categories/:id', async (c) => { store(c.req.header('x-finances')).saveCategory(readCategory(c.req.param('id'), await c.req.json())); return c.json({ ok: true }) })
   app.delete('/api/categories/:id', (c) => {
@@ -96,9 +110,12 @@ export function createApp(real: Store, inbox: Inbox | null = null) {
     return c.json({ ok: true })
   })
   app.post('/api/alerts/dismiss', async (c) => { store(c.req.header('x-finances')).dismissAlert(readAlertId(await c.req.json())); return c.json({ ok: true }) })
+  app.post('/api/alerts/restore', async (c) => { store(c.req.header('x-finances')).restoreAlert(readAlertId(await c.req.json())); return c.json({ ok: true }) })
   app.post('/api/review', async (c) => {
     const { ids, decision } = readReview(await c.req.json())
-    return c.json({ count: store(c.req.header('x-finances')).review(ids, decision) })
+    const s = store(c.req.header('x-finances'))
+    const count = s.review(ids, decision)
+    return c.json({ count, change: count ? s.lastChange() : null })
   })
   app.post('/api/undo/:id', (c) => c.json({ message: store(c.req.header('x-finances')).undo(Number(c.req.param('id'))) }))
   app.put('/api/plan', async (c) => { store(c.req.header('x-finances')).savePlan(readPlan(await c.req.json())); return c.json({ ok: true }) })

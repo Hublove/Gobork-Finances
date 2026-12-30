@@ -29,6 +29,7 @@ export class Inbox {
     problem: this.problem,
     waiting: [...this.waiting].map(([id, { filename, reason, canReview }]) => ({ id, filename, reason, canReview })),
     last: this.store.inboxLast(),
+    news: this.store.inboxNews(),
   })
 
   scan(now = Date.now()) {
@@ -85,8 +86,8 @@ export class Inbox {
     if (p.skipped.some((s) => /couldn't be read/.test(s.reason))) return 'Some lines could not be read.'
     // Overlapping dates with nothing in common usually means a second account at the same bank.
     if (p.duplicates === 0 && this.store.hasBetween(p.accountId, p.from, p.to)) return `Nothing in it matches what ${p.accountName} already has for those dates. Is it the same account?`
-    const { added } = this.store.import(options)
-    this.store.inboxDone(id, { filename: o.filename, at: new Date().toISOString(), added })
+    const { added, importId } = this.store.import(options)
+    this.store.inboxDone(id, { filename: o.filename, at: new Date().toISOString(), added, news: importId })
     return null
   }
 

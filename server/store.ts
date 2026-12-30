@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto'
 import Database from 'better-sqlite3'
 import { starterWidgets, fitWidget } from '../shared/starter.ts'
 import { applyRules } from '../shared/rules.ts'
-import { EMPTY_PLAN, FIXED_CATEGORIES, STARTER_CATEGORIES, type Account, type Category, type DateOrder, type Decision, type ImportOptions, type ImportPreview, type ImportRecord, type InboxDone, type Plan, type RenewalMark, type Rule, type RuleResult, type Snapshot, type Source, type Suggestion, type Tag, type Txn, type TxnTag, type Widget } from '../shared/types.ts'
+import { EMPTY_PLAN, FIXED_CATEGORIES, STARTER_CATEGORIES, type Account, type Category, type Change, type DateOrder, type Decision, type ImportOptions, type ImportPreview, type ImportRecord, type InboxDone, type Plan, type RenewalMark, type Rule, type RuleResult, type Snapshot, type Source, type Suggestion, type Tag, type Txn, type TxnTag, type Widget } from '../shared/types.ts'
 import { findTransferPairs, guessCategory, merchantName } from './categorize.ts'
 import { parseBankCsv, type ParsedFile } from './parse.ts'
 import { Invalid } from './validate.ts'
@@ -178,6 +178,16 @@ export class Store {
     }
   }
 
+  /** Runs an edit on some transactions and records it, so it can be put back. */
+  private recordEdit(ids: number[], summary: string, edit: () => void): Change {
+    return this.db.transaction(() => {
+      const before = new Map(ids.map((id) => [id, this.state(id)!]))
+      edit()
+      return this.record('review', summary, ids.map((id) => ({ id, before: before.get(id)!, after: this.state(id)! })))
+    })()
+  }
+  private nameOf = (ids: number[]) => (ids.length === 1 ? (this.db.prepare('SELECT merchant FROM transactions WHERE id = ?').pluck().get(ids[0]) as string) : `${ids.length} purchases`)
+
   /** Answers items in the pile. "new" follows the rule, "both" keeps what is there and adds the rule's tags. */
   review(ids: number[], decision: Decision): number {
     return this.db.transaction(() => {
@@ -205,8 +215,9 @@ export class Store {
     })()
   }
 
-  private record(kind: 'rule' | 'review', summary: string, data: unknown) {
+  private record(kind: 'rule' | 'review', summary: string, data: unknown): Change {
     this.db.prepare('INSERT INTO changes (created_at, kind, summary, data) VALUES (?, ?, ?, ?)').run(new Date().toISOString(), kind, summary, JSON.stringify(data))
+    return this.lastChange()!
   }
   lastChange = () => (this.db.prepare('SELECT id, summary, created_at AS at FROM changes ORDER BY id DESC LIMIT 1').get() ?? null) as Snapshot['lastChange']
 
@@ -240,6 +251,7 @@ export class Store {
         for (const t of e.before.tags.filter((x) => this.hasTag(x.tag))) this.db.prepare('INSERT INTO transaction_tags (transaction_id, tag_id, source, rule_id, removed) VALUES (?, ?, ?, ?, ?)').run(e.id, t.tag, t.source, t.rule, t.removed)
         for (const item of e.before.reviewed) this.db.prepare('INSERT INTO reviewed (transaction_id, item) VALUES (?, ?)').run(e.id, item)
       }
+      this.reapply()
       return kept ? `Undone, except ${kept} you or a rule changed since.` : 'Undone.'
     })()
   }
@@ -284,7 +296,7 @@ export class Store {
     }
   }
 
-  import(o: ImportOptions): { added: number; duplicates: number; accountId: number } {
+  import(o: ImportOptions): { added: number; duplicates: number; accountId: number; importId: number } {
     return this.db.transaction(() => {
       const { parsed, account, flip } = this.read(o)
       const shown = this.preview(o)
@@ -294,7 +306,7 @@ export class Store {
         for (let n = 2; this.db.prepare('SELECT 1 FROM accounts WHERE key = ?').get(key); n++) key = `${parsed.accountKey}#${n}`
         id = Number(this.db.prepare('INSERT INTO accounts (key, name, bank, kind, flip) VALUES (?, ?, ?, ?, ?)').run(key, o.accountName?.trim() || shown.accountName, parsed.bank, parsed.kind, flip ? 1 : 0).lastInsertRowid)
       } else this.db.prepare('UPDATE accounts SET flip = ? WHERE id = ?').run(flip ? 1 : 0, id)
-      const importId = this.db.prepare('INSERT INTO imports (account_id, filename, created_at) VALUES (?, ?, ?)').run(id, o.filename, new Date().toISOString()).lastInsertRowid
+      const importId = Number(this.db.prepare('INSERT INTO imports (account_id, filename, created_at) VALUES (?, ?, ?)').run(id, o.filename, new Date().toISOString()).lastInsertRowid)
       const insert = this.db.prepare(`INSERT INTO transactions (account_id, import_id, date, description, merchant, amount_cents, category, category_source, fingerprint)
         VALUES (?, ?, ?, ?, ?, ?, 'other', 'guess', ?) ON CONFLICT (account_id, fingerprint) DO NOTHING`)
       const prints = fingerprints(parsed.rows)
@@ -303,7 +315,7 @@ export class Store {
       // Someone has seen these dates, or the file proved them, so the next ambiguous file from this account can be read the same way.
       if (parsed.dateOrder) this.saveSetting('dateOrders', { ...this.setting('dateOrders', {}), [this.accountKey(id)]: parsed.dateOrder })
       this.reapply()
-      return { added, duplicates: parsed.rows.length - added, accountId: id }
+      return { added, duplicates: parsed.rows.length - added, accountId: id, importId }
     })()
   }
 
@@ -323,6 +335,20 @@ export class Store {
   inboxDone = (id: string, done: InboxDone) => this.saveSetting('inbox', { ...this.inboxFiles(), [id]: done })
   inboxLast = (): InboxDone | null => Object.values(this.inboxFiles()).sort((a, b) => b.at.localeCompare(a.at))[0] ?? null
 
+  private newsImports = () => Object.values(this.inboxFiles()).flatMap((f) => (f.news ? [f.news] : [])).filter((id) => this.db.prepare('SELECT 1 FROM transactions WHERE import_id = ?').get(id))
+  inboxNews() {
+    const ids = this.newsImports()
+    const txns = ids.length ? this.transactions().filter((t) => ids.includes(t.importId)) : []
+    return { files: ids.length, added: txns.length, touched: txns.filter((t) => t.locked).length }
+  }
+  /** The person has seen what came in by itself. The files stay finished either way, so they don't come straight back. */
+  inboxSeenNews(remove: boolean) {
+    this.db.transaction(() => {
+      if (remove) for (const id of this.newsImports()) this.deleteImport(id)
+      this.saveSetting('inbox', Object.fromEntries(Object.entries(this.inboxFiles()).map(([id, { news: _, ...f }]) => [id, f])))
+    })()
+  }
+
   /** Undo an import. An account with nothing left in it goes too, so a wrong guess can be started over. */
   deleteImport(id: number) {
     this.db.transaction(() => {
@@ -333,28 +359,30 @@ export class Store {
   }
 
   /** An edit by hand answers whatever the rules were suggesting at that moment, so it doesn't bounce straight into the pile. */
-  private byHand(id: number, edit: () => void) {
-    this.db.transaction(() => {
-      edit()
-      const s = this.suggestions().find((x) => x.txnId === id)
-      if (s) this.dismiss(s)
-    })()
+  private byHand(ids: number[], summary: string, edit: (id: number) => void): Change {
+    return this.recordEdit(ids, summary, () => {
+      ids.forEach(edit)
+      for (const s of this.suggestions()) if (ids.includes(s.txnId)) this.dismiss(s)
+    })
   }
-  setCategory(id: number, category: string) {
-    this.byHand(id, () => this.db.prepare("UPDATE transactions SET category = ?, category_source = 'hand', category_rule_id = NULL WHERE id = ?").run(category, id))
+  setCategory(which: number | number[], category: string): Change {
+    const ids = [which].flat()
+    const name = this.db.prepare('SELECT name FROM categories WHERE id = ?').pluck().get(category) as string
+    return this.byHand(ids, `${this.nameOf(ids)} moved to ${name}`, (id) => this.db.prepare("UPDATE transactions SET category = ?, category_source = 'hand', category_rule_id = NULL WHERE id = ?").run(category, id))
   }
-  setTag(id: number, tag: number, on: boolean) {
-    this.byHand(id, () => this.db.prepare(`INSERT INTO transaction_tags (transaction_id, tag_id, source, removed) VALUES (?, ?, 'hand', ?)
+  setTag(id: number, tag: number, on: boolean): Change {
+    const name = this.db.prepare('SELECT name FROM tags WHERE id = ?').pluck().get(tag) as string
+    return this.byHand([id], `${name} ${on ? 'added to' : 'taken off'} ${this.nameOf([id])}`, () => this.db.prepare(`INSERT INTO transaction_tags (transaction_id, tag_id, source, removed) VALUES (?, ?, 'hand', ?)
       ON CONFLICT (transaction_id, tag_id) DO UPDATE SET source = 'hand', rule_id = NULL, removed = excluded.removed`).run(id, tag, on ? 0 : 1))
   }
   /** Forget the edits made by hand and let the rules look after this one again. */
-  unlock(id: number) {
-    this.db.transaction(() => {
+  unlock(id: number): Change {
+    return this.recordEdit([id], `${this.nameOf([id])} left to your rules`, () => {
       this.db.prepare('DELETE FROM transaction_tags WHERE transaction_id = ?').run(id)
       this.db.prepare('DELETE FROM reviewed WHERE transaction_id = ?').run(id)
       this.db.prepare("UPDATE transactions SET category_source = 'guess', category_rule_id = NULL WHERE id = ?").run(id)
       this.reapply()
-    })()
+    })
   }
 
   hasCategory = (id: string) => !!this.db.prepare('SELECT 1 FROM categories WHERE id = ?').get(id)
@@ -397,8 +425,8 @@ export class Store {
       const updated = this.reapply()
       const toCheck = this.suggestions().filter((s) => !waiting.has(s.txnId)).length
       const line = `${updated} updated${toCheck ? `, ${toCheck} to check` : ''}`
-      this.record('rule', `${summary}: ${line}`, { before, after: this.rules().find((r) => r.id === saved) ?? null })
-      return { id: saved, updated, toCheck }
+      const recorded = this.record('rule', `${summary}: ${line}`, { before, after: this.rules().find((r) => r.id === saved) ?? null })
+      return { id: saved, updated, toCheck, change: recorded }
     })()
   }
   /** Saving a rule brings old transactions in line with it straight away. See reapply. */
@@ -410,6 +438,7 @@ export class Store {
     ON CONFLICT (key) DO UPDATE SET status = excluded.status, cadence = COALESCE(excluded.cadence, cadence), at = excluded.at`).run(m.key, m.status, m.cadence, m.at)
   dismissedAlerts = () => this.setting<string[]>('dismissedAlerts', [])
   dismissAlert = (id: string) => this.saveSetting('dismissedAlerts', [...new Set([...this.dismissedAlerts(), id])].slice(-500))
+  restoreAlert = (id: string) => this.saveSetting('dismissedAlerts', this.dismissedAlerts().filter((x) => x !== id))
   clearRenewal = (key: string) => this.db.prepare('DELETE FROM renewals WHERE key = ?').run(key)
 
   backup = (): Buffer => this.db.serialize()

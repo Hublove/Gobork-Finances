@@ -18,10 +18,13 @@
   --hero-ink-2: #b3d3c7;
   --hero-track: #1f5a4c;
   --mint: #7fe0b8;
+  --mint-ink: #0b2019;
   --honey: #ffce6b;
+  --honey-ink: #3d2a00;
   --coral: #ff9d7a;
   --bad: light-dark(#b3291f, #ff9384);
   --good: light-dark(#006c10, #53c556);
+  --scrim: rgb(6 32 26 / 0.45);
   --critical: #dc3c3d;
   --warning: #fbb315;
   --c1: light-dark(#257de0, #338ced);
