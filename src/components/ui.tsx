@@ -9,13 +9,13 @@ import { useBackCloses } from '../history.ts'
 
 export const cn = (...c: ClassValue[]) => twMerge(clsx(c))
 
-const button = cva('inline-flex min-h-10 pointer-coarse:min-h-11 items-center justify-center gap-2 whitespace-nowrap rounded-full px-4 text-[15px] font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-50', {
+const button = cva('inline-flex min-h-10 pointer-coarse:min-h-11 items-center justify-center gap-2 whitespace-nowrap rounded-control px-3.5 text-[15px] font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50', {
   variants: {
     look: {
       solid: 'bg-accent text-on-accent hover:opacity-90',
-      soft: 'bg-soft text-accent hover:brightness-95 dark:hover:brightness-125',
+      soft: 'border border-accent/35 bg-surface text-accent hover:bg-soft',
       line: 'border border-line bg-surface text-ink hover:bg-sunken',
-      ghost: 'text-ink-2 hover:bg-soft hover:text-ink',
+      ghost: 'text-ink-2 hover:bg-sunken hover:text-ink',
       bad: 'text-bad hover:bg-bad/10',
     },
     size: { md: '', sm: 'min-h-9 min-w-9 px-3 text-sm pointer-coarse:min-w-11', icon: 'size-10 px-0 pointer-coarse:size-11' },
@@ -25,7 +25,7 @@ const button = cva('inline-flex min-h-10 pointer-coarse:min-h-11 items-center ju
 export const Button = ({ look, size, className, ...p }: ComponentProps<'button'> & VariantProps<typeof button>) => <button type="button" className={cn(button({ look, size }), className)} {...p} />
 
 // 16px on touch screens, because an iPhone zooms the page in on anything smaller.
-const field = 'min-h-10 w-full rounded-xl border border-line bg-surface px-3 text-[15px] text-ink placeholder:text-ink-2 aria-invalid:border-bad pointer-coarse:min-h-11 pointer-coarse:text-base'
+const field = 'min-h-10 w-full rounded-control border border-line bg-surface px-3 text-[15px] text-ink placeholder:text-ink-2 aria-invalid:border-bad pointer-coarse:min-h-11 pointer-coarse:text-base'
 export const Input = ({ className, ...p }: ComponentProps<'input'>) => <input className={cn(field, className)} {...p} />
 export const Select = ({ className, ...p }: ComponentProps<'select'>) => <select className={cn(field, 'pr-8', className)} {...p} />
 export const Field = ({ label, hint, children, className }: { label: string; hint?: string; children: ReactNode; className?: string }) => (
@@ -64,9 +64,9 @@ export function hasMistake(button: HTMLElement): boolean {
   return !!box
 }
 
-export const Card = ({ className, ...p }: ComponentProps<'section'>) => <section className={cn('rounded-[18px] bg-surface p-5', className)} {...p} />
-export const Dot = ({ color }: { color: number | null | undefined }) => <span aria-hidden className="inline-block size-2.5 shrink-0 rounded-full" style={{ background: colorVar(color) }} />
-export const TagPill = ({ children, className }: { children: ReactNode; className?: string }) => <span className={cn('inline-flex items-center whitespace-nowrap rounded-full bg-soft px-2.5 py-0.5 text-[13px] font-medium text-accent', className)}>{children}</span>
+export const Card = ({ className, ...p }: ComponentProps<'section'>) => <section className={cn('rounded-card border border-line bg-surface p-5', className)} {...p} />
+export const Dot = ({ color }: { color: number | null | undefined }) => <span aria-hidden className="inline-block size-2.5 shrink-0 rounded-[3px]" style={{ background: colorVar(color) }} />
+export const TagPill = ({ children, className }: { children: ReactNode; className?: string }) => <span className={cn('inline-flex items-center whitespace-nowrap rounded-[5px] border border-line bg-sunken px-1.5 text-[13px] leading-5 text-ink-2', className)}>{children}</span>
 
 /** Pick any number of options, or just one with `single`. */
 export function Chips<T extends string | number>({ options, value, onChange, empty, single, label }: { single?: boolean; label?: string; options: { id: T; name: string; color?: number | null }[]; value: T[]; onChange: (v: T[]) => void; empty?: string }) {
@@ -77,7 +77,7 @@ export function Chips<T extends string | number>({ options, value, onChange, emp
         const on = value.includes(o.id)
         return (
           <button key={o.id} type="button" aria-pressed={on} onClick={() => onChange(single ? [o.id] : on ? value.filter((v) => v !== o.id) : [...value, o.id])}
-            className={cn('inline-flex min-h-9 pointer-coarse:min-h-11 items-center gap-2 rounded-full border px-3 text-sm font-medium transition-colors', on ? (single ? 'border-accent bg-accent text-on-accent' : 'border-accent bg-soft text-accent') : 'border-line bg-surface text-ink hover:bg-sunken')}>
+            className={cn('inline-flex min-h-9 pointer-coarse:min-h-11 items-center gap-2 rounded-control border px-3 text-sm font-medium transition-colors', on ? (single ? 'border-accent bg-accent text-on-accent' : 'border-accent bg-soft text-accent') : 'border-line bg-surface text-ink hover:bg-sunken')}>
             {on && single ? <Check size={16} /> : o.color !== undefined && <Dot color={o.color} />}{o.name}
           </button>
         )
@@ -95,10 +95,10 @@ export function Sheet({ open, onClose, title, description, children, footer, edi
     <Dialog.Root open={open} onOpenChange={(o) => !o && leave()}>
       <Dialog.Portal>
         <Dialog.Overlay className="fixed inset-0 z-40 bg-(--scrim)" />
-        <Dialog.Content onInteractOutside={(e) => { if ((e.detail.originalEvent.target as Element | null)?.closest?.('[data-sonner-toaster]')) e.preventDefault() }} {...(description ? {} : { 'aria-describedby': undefined })} className="fixed inset-x-0 bottom-0 z-50 flex max-h-[92dvh] flex-col rounded-t-3xl bg-page outline-none sm:inset-y-0 sm:left-auto sm:right-0 sm:max-h-none sm:w-[460px] sm:rounded-none sm:rounded-l-3xl">
+        <Dialog.Content onInteractOutside={(e) => { if ((e.detail.originalEvent.target as Element | null)?.closest?.('[data-sonner-toaster]')) e.preventDefault() }} {...(description ? {} : { 'aria-describedby': undefined })} className="fixed inset-x-0 bottom-0 z-50 flex max-h-[92dvh] flex-col rounded-t-2xl bg-page outline-none sm:inset-y-0 sm:left-auto sm:right-0 sm:max-h-none sm:w-[460px] sm:rounded-none sm:border-l sm:border-line">
           <header className="flex items-start justify-between gap-3 px-5 pb-3 pt-5">
             <div className="min-w-0">
-              <Dialog.Title className="text-xl font-semibold">{title}</Dialog.Title>
+              <Dialog.Title className="text-[17px] font-semibold">{title}</Dialog.Title>
               {description && <Dialog.Description className="mt-1 text-[15px] text-ink-2">{description}</Dialog.Description>}
             </div>
             <Dialog.Close asChild><Button look="ghost" size="icon" aria-label="Close"><X size={20} /></Button></Dialog.Close>
@@ -132,8 +132,15 @@ export function useSize<T extends HTMLElement>() {
 /** True once someone has moved between pages. The first page shouldn't grab the focus. */
 export const moved = { yet: false }
 /** The name of the page. Moving to it lands here, so a screen reader says where you are. */
-export function PageTitle({ children, aside }: { children: ReactNode; aside?: ReactNode }) {
+export function PageTitle({ children, aside, sub }: { children: ReactNode; aside?: ReactNode; sub?: ReactNode }) {
   const ref = useRef<HTMLHeadingElement>(null)
   useEffect(() => { if (moved.yet) ref.current?.focus({ preventScroll: true }) }, [])
-  return <div className="mb-5 flex flex-wrap items-center justify-between gap-3"><h1 ref={ref} tabIndex={-1} className="text-[28px] font-semibold leading-tight tracking-tight outline-none">{children}</h1>{aside}</div>
+  return <div className="mb-5 flex min-h-10 flex-wrap items-center justify-between gap-3"><div><h1 ref={ref} tabIndex={-1} className="text-2xl font-semibold leading-tight tracking-tight outline-none">{children}</h1>{sub && <p className="text-[15px] text-ink-2">{sub}</p>}</div>{aside}</div>
 }
+/** The main figure of a page, in a plain strip with whatever explains it beside it. */
+export const Summary = ({ value, label, bad, more }: { value: ReactNode; label: ReactNode; bad?: boolean; more?: { value: ReactNode; label: ReactNode }[] }) => (
+  <dl className="mb-8 rounded-card border border-line bg-surface py-4 max-sm:grid max-sm:grid-cols-2 max-sm:gap-y-3 sm:flex sm:flex-wrap sm:divide-x sm:divide-line">
+    <div className="flex flex-col-reverse justify-end px-5 max-sm:col-span-2 sm:pr-10"><dt className="mt-1 text-[15px] text-ink-2">{label}</dt><dd className={cn('text-[34px] font-semibold leading-none tracking-tight', bad && 'text-bad')}>{value}</dd></div>
+    {more?.map((m, i) => <div key={i} className="flex flex-col-reverse justify-end px-5 max-sm:border-t max-sm:border-line max-sm:pt-3 sm:pr-10"><dt className="mt-1 text-[15px] text-ink-2">{m.label}</dt><dd className="text-xl font-semibold leading-[34px] tracking-tight">{m.value}</dd></div>)}
+  </dl>
+)

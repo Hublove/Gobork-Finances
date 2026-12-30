@@ -16,7 +16,7 @@ export function AddSheet({ open, onClose, onPick }: { open: boolean; onClose: ()
         {KINDS.map((k) => {
           const Icon = ICONS[k.view]
           return (
-            <button key={k.view} type="button" onClick={() => onPick(fromKind(k, data.widgets))} className="rounded-2xl bg-surface p-4 text-left transition-colors hover:bg-soft">
+            <button key={k.view} type="button" onClick={() => onPick(fromKind(k, data.widgets))} className="rounded-card border border-line bg-surface p-4 text-left transition-colors hover:bg-soft">
               <Icon size={24} className="mb-3 text-accent" />
               <span className="block font-semibold">{k.name}</span>
               <span className="mt-0.5 block text-sm text-ink-2">{k.about}</span>
@@ -53,7 +53,7 @@ export function ConfigSheet({ start, isNew, grid, onClose, onSave, onCopy, onRem
   return (
     <Sheet open onClose={onClose} edited={JSON.stringify(w) !== JSON.stringify(start)} title={isNew ? kind.name : 'Customize'} footer={<><Button look="solid" className="flex-1" onClick={(e) => { if (!hasMistake(e.currentTarget)) onSave(w) }}>{isNew ? 'Add to dashboard' : 'Save'}</Button><Button onClick={onClose}>Cancel</Button></>}>
       <div className="space-y-6">
-        <div className={cn('flex flex-col rounded-[18px] p-4', !hero && 'bg-surface')} style={{ height: w.view === 'number' || w.view === 'loan' ? 124 : 230, ...(hero ? { background: 'var(--hero)', color: 'var(--hero-ink)' } : {}) }}>
+        <div className={cn('flex flex-col rounded-card border border-line p-4', !hero && 'bg-surface')} style={{ height: w.view === 'number' || w.view === 'loan' ? 124 : 230, ...(hero ? { background: 'var(--hero)', color: 'var(--hero-ink)' } : {}) }}>
           {!hero && <p className="mb-2 truncate text-[15px] font-semibold">{titleOf(w, data)}</p>}
           <div className="min-h-0 flex-1"><ViewBody w={w} /></div>
         </div>

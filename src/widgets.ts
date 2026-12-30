@@ -20,7 +20,7 @@ export const KINDS: Kind[] = [
   { view: 'list', name: 'Purchases', about: 'Newest or biggest', size: [3, 3], query: { range: '4-weeks' }, asks: ['measure', 'range', 'sort', 'filters'] },
   { view: 'budgets', name: 'Budgets', about: "What's left in each one", size: [2, 3], asks: ['categories'] },
   { view: 'renewals', name: 'Renewing soon', about: 'Subscriptions and dates', size: [3, 2], asks: ['accounts'] },
-  { view: 'left', name: 'Left to spend', about: 'Until your next pay', size: [5, 3], asks: [] },
+  { view: 'left', name: 'Left to spend', about: 'Until your next pay', size: [5, 2], asks: [] },
   { view: 'worth', name: 'Net worth', about: 'What you own minus what you owe', size: [5, 3], query: { range: 'all' }, asks: ['range'] },
   { view: 'loan', name: 'Student loan', about: 'Balance and finish date', size: [2, 1], asks: [] },
 ]
@@ -28,7 +28,7 @@ export const kindOf = (v: View) => KINDS.find((k) => k.view === v)!
 export const newId = () => `c${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`
 
 /** Goes by the space the grid has, not the device. */
-export const gridFor = (width: number): GridSize => (width >= 1040 ? 'wide' : width >= 680 ? 'medium' : 'narrow')
+export const gridFor = (width: number): GridSize => (width >= 960 ? 'wide' : width >= 680 ? 'medium' : 'narrow')
 export const bottom = (ws: Widget[], grid: GridSize) => ws.reduce((m, w) => Math.max(m, w[grid].y + w[grid].h), 0)
 export function fromKind(k: Kind, ws: Widget[]): Widget {
   const [w, h] = k.size

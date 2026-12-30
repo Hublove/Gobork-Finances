@@ -28,7 +28,7 @@ export function WorthForm() {
   }
   return (
     <section id="worth" className="scroll-mt-4 lg:col-span-2">
-      <h2 className="text-xl font-semibold">Net worth</h2>
+      <h2 className="text-[17px] font-semibold">Net worth</h2>
       <p className="mb-3 max-w-[65ch] text-[15px] text-ink-2">Balances aren't read from your bank files. Type in one for each account, and the site works out every other day from your purchases and pay.</p>
       <Card className="divide-y divide-line *:py-5 *:first:pt-0 *:last:pb-0">
         {!data.accounts.length && <p className="text-ink-2">Your accounts show up here after an import.</p>}

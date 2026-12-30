@@ -100,7 +100,7 @@ function Parts({ title, parts }: { title: string; parts: WorthPart[] }) {
   const sign = parts[0]!.kind === 'owe' ? -1 : 1
   return (
     <section className="mb-6">
-      <h3 className="flex justify-between gap-3 border-b border-line pb-2 text-lg font-semibold"><span>{title}</span><span>{money(sum * sign || 0)}</span></h3>
+      <h3 className="flex justify-between gap-3 border-b border-line pb-2 text-base font-semibold"><span>{title}</span><span>{money(sum * sign || 0)}</span></h3>
       <ul>{[...parts].sort((a, b) => Math.abs(b.cents) - Math.abs(a.cents)).map((p) => <li key={p.key} className="flex min-h-11 items-center justify-between gap-3 text-[15px]"><span className="min-w-0 truncate">{p.name}</span><span className="font-medium">{money(p.cents * sign || 0)}</span></li>)}</ul>
     </section>
   )
@@ -118,7 +118,7 @@ export function WorthDetails({ w, title, onClose, onConfigure }: { w: Widget; ti
       <Parts title="What you own" parts={parts.filter((p) => p.kind === 'own')} />
       <Parts title="What you owe" parts={parts.filter((p) => p.kind === 'owe')} />
       {parts.length > 0 && missing.length > 0 && <p className="mb-6 text-[15px] text-ink-2">Not counted yet: {names.format(missing)}.</p>}
-      {months.length > 1 && <table className="w-full text-[15px]"><caption className="border-b border-line pb-2 text-left text-lg font-semibold">Month by month</caption><tbody>{months.map((p) => <tr key={p.date}><th scope="row" className="h-11 text-left font-normal">{p.date === today ? 'Today' : `End of ${fmtDate(p.date, { month: 'long', year: 'numeric' })}`}</th><td className="text-right font-medium">{money(p.value)}</td></tr>)}</tbody></table>}
+      {months.length > 1 && <table className="w-full text-[15px]"><caption className="border-b border-line pb-2 text-left text-base font-semibold">Month by month</caption><tbody>{months.map((p) => <tr key={p.date}><th scope="row" className="h-11 text-left font-normal">{p.date === today ? 'Today' : `End of ${fmtDate(p.date, { month: 'long', year: 'numeric' })}`}</th><td className="text-right font-medium">{money(p.value)}</td></tr>)}</tbody></table>}
     </Sheet>
   )
 }

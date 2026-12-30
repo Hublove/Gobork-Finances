@@ -8,7 +8,7 @@ import { gridFor, titleOf } from '../widgets.ts'
 import { cn } from './ui.tsx'
 import { ViewBody, type Act } from './views.tsx'
 
-const GAP = 12
+const GAP = 16
 const coarse = window.matchMedia('(pointer: coarse)')
 const watchPointer = (f: () => void) => { coarse.addEventListener('change', f); return () => coarse.removeEventListener('change', f) }
 interface Props { editing: boolean; onPick: (w: Widget, ...args: Parameters<Act['pick']>) => void; onOpen: (w: Widget) => void; onConfigure: (w: Widget) => void; onCopy: (w: Widget) => void; onRemove: (w: Widget) => void }
@@ -84,15 +84,15 @@ export function Grid({ editing, onOpen, onPick, onConfigure, onCopy, onRemove }:
             return (
               <article key={w.id} data-widget={w.view} data-id={w.id} aria-label={title} tabIndex={editing ? 0 : undefined} role={editing ? 'group' : undefined} aria-describedby={editing ? help : undefined} onKeyDown={(e) => onKey(e, w)}
                 onClick={(e) => { if (!editing && !dragged.current && !(e.target as HTMLElement).closest('a, button')) onOpen(w) }}
-                className={cn('group flex flex-col rounded-[18px]', hero && 'hero-handle', small ? 'p-3.5' : 'p-5', !editing && 'cursor-pointer', editing && 'ring-2 ring-inset ring-accent/25')}
+                className={cn('group flex flex-col rounded-card border border-line', hero && 'hero-handle border-transparent', small ? 'p-4' : 'p-5', !editing && 'cursor-pointer', editing && 'ring-2 ring-inset ring-accent/25')}
                 style={hero ? { background: 'var(--hero)', color: 'var(--hero-ink)' } : { background: 'var(--surface)' }}>
-                {!editing && !hero && <h2 className={cn('mb-2 shrink-0 font-semibold leading-tight', small ? 'text-[13px]' : 'text-[15px]')}><button type="button" onClick={() => onOpen(w)} className={cn('max-w-full text-left', small ? 'line-clamp-2' : 'truncate')}>{title}</button></h2>}
+                {!editing && !hero && <h2 className={cn('mb-3 shrink-0 text-sm font-semibold leading-tight', small && 'mb-1')}><button type="button" onClick={() => onOpen(w)} className={cn('max-w-full text-left', small ? 'line-clamp-2' : 'truncate')}>{title}</button></h2>}
                 {editing && (
                   <div className="z-10 -mr-1.5 -mt-1.5 mb-1 flex shrink-0 items-center justify-end">
-                    {touch && <button type="button" tabIndex={-1} aria-hidden className={cn('grip grid size-11 touch-none place-items-center rounded-full', w[grid].w === 1 ? 'mr-auto' : '', hero ? 'bg-white/10' : 'bg-soft text-accent')}><GripVertical size={20} /></button>}
+                    {touch && <button type="button" tabIndex={-1} aria-hidden className={cn('grip grid size-11 touch-none place-items-center rounded-control', w[grid].w === 1 ? 'mr-auto' : '', hero ? 'bg-white/10' : 'bg-soft text-accent')}><GripVertical size={20} /></button>}
                     {w[grid].w > 1 && <span className="mr-auto min-w-0 truncate pl-1.5 pr-2 text-[13px] font-semibold">{title} <span className={cn('font-normal', hero ? 'opacity-75' : 'text-ink-2')}>{w[grid].w} by {w[grid].h}</span></span>}
                     {([['Customize', Settings2, onConfigure], ['Duplicate', Copy, onCopy], ['Remove', X, onRemove]] as const).filter(([name]) => !touch || w[grid].w > 1 || name === 'Customize').map(([name, Icon, run]) => (
-                      <button key={name} type="button" aria-label={`${name} ${title}`} title={name} onClick={(e) => (name === 'Remove' ? removeAndMove(w, e.currentTarget.closest('[data-id]')!) : run(w))} className={cn('grid place-items-center rounded-full', touch ? 'size-11' : 'size-9', hero ? 'hover:bg-white/15' : 'text-ink-2 hover:bg-soft hover:text-ink')}><Icon size={17} /></button>
+                      <button key={name} type="button" aria-label={`${name} ${title}`} title={name} onClick={(e) => (name === 'Remove' ? removeAndMove(w, e.currentTarget.closest('[data-id]')!) : run(w))} className={cn('grid place-items-center rounded-control', touch ? 'size-11' : 'size-9', hero ? 'hover:bg-white/15' : 'text-ink-2 hover:bg-soft hover:text-ink')}><Icon size={17} /></button>
                     ))}
                   </div>
                 )}
