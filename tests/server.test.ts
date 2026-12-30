@@ -8,8 +8,8 @@ import { parseBankCsv, parseCents, parseDate } from '../server/parse.ts'
 import { sampleFiles, sampleStore } from '../server/sample.ts'
 import { Store } from '../server/store.ts'
 import { draftAccount, type AccountKind } from '../shared/accounts.ts'
-import { starterWidgets } from '../shared/starter.ts'
-import { EMPTY_PLAN } from '../shared/types.ts'
+import { fitWidget, starterWidgets } from '../shared/starter.ts'
+import { EMPTY_PLAN, type Widget } from '../shared/types.ts'
 
 const amex = 'Date,Date Processed,Description,Amount\n12/24/2026,12/26/2026,TIM HORTONS #22 TORONTO,4.50\n12/24/2026,12/26/2026,TIM HORTONS #22 TORONTO,4.50\n12/26/2026,12/26/2026,PAYMENT RECEIVED - THANK YOU,-200.00'
 const cibc = '2026-12-24,"Internet Banking INTERNET BILL PAY 0001 AMEX CARDS",200.00,\n2026-12-24,"Electronic Funds Transfer PAY NORTHWIND",,500.00'
@@ -286,6 +286,21 @@ describe('api', () => {
     expect(saved.widgets[0].medium).toEqual(w.medium)
     expect((await call('/api/widgets', 'PUT', [w, w])).status).toBe(400)
     expect((await call('/api/widgets', 'PUT', [{ ...w, view: 'nope' }])).status).toBe(400)
+  })
+  it('grows a layout saved with components that are too small, and leaves the rest alone', async () => {
+    const store = new Store(':memory:')
+    const [left, budgets] = starterWidgets() as [Widget, Widget]
+    const tiny = { x: 7, y: 0, w: 1, h: 1 }
+    // Written straight to the database, the way a layout from before smallest sizes would be.
+    store.db.prepare("INSERT OR REPLACE INTO settings (key, value) VALUES ('widgets', ?)").run(JSON.stringify([left, { ...budgets, wide: tiny, narrow: { ...tiny, x: 1 } }]))
+    const saved = store.widgets()
+    expect(saved[0]).toEqual(left)
+    expect(saved[1]!.wide).toEqual({ x: 6, y: 0, w: 2, h: 2 })
+    expect(saved[1]!.narrow).toEqual({ x: 0, y: 0, w: 2, h: 1 })
+    expect(saved[1]!.medium).toEqual(budgets.medium)
+  })
+  it('never starts a component below its smallest size', () => {
+    for (const w of starterWidgets()) expect(fitWidget(w)).toEqual(w)
   })
   it('saves budgets and rules, and refuses a rule that would match everything', async () => {
     expect((await call('/api/categories/pets', 'PUT', { name: 'Pets', color: 3, budgetCents: 4000, budgetPeriod: 'month' })).status).toBe(200)

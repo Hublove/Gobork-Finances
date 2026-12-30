@@ -205,6 +205,21 @@ export interface Widget {
 export type GridSize = 'wide' | 'medium' | 'narrow'
 export const COLS: Record<GridSize, number> = { wide: 8, medium: 6, narrow: 2 }
 export const MAX_ROWS = 8
+/** The smallest [wide, tall] each component still reads properly at. A phone column is wider than the others, so some fit in one there. */
+const LEAST: Record<View, { phone: [number, number]; larger: [number, number] }> = {
+  number: { phone: [1, 1], larger: [2, 1] },
+  loan: { phone: [1, 1], larger: [2, 1] },
+  left: { phone: [1, 1], larger: [2, 1] },
+  time: { phone: [1, 1], larger: [2, 1] },
+  bars: { phone: [1, 2], larger: [2, 2] },
+  list: { phone: [1, 2], larger: [2, 2] },
+  budgets: { phone: [2, 1], larger: [2, 2] },
+  share: { phone: [2, 2], larger: [2, 2] },
+  calendar: { phone: [2, 2], larger: [2, 2] },
+  renewals: { phone: [2, 2], larger: [2, 2] },
+  worth: { phone: [2, 2], larger: [2, 2] },
+}
+export const minSize = (view: View, grid: GridSize) => LEAST[view][grid === 'narrow' ? 'phone' : 'larger']
 
 export interface Snapshot {
   accounts: AccountData[]

@@ -86,7 +86,8 @@ export class Store {
     return { ...EMPTY_PLAN, ...saved, loan: { ...EMPTY_PLAN.loan, ...saved.loan }, worth: { ...EMPTY_PLAN.worth, ...saved.worth } }
   }
   savePlan = (plan: Plan) => this.saveSetting('plan', plan)
-  widgets = (): Widget[] => this.setting('widgets', starterWidgets())
+  // Layouts saved before components had a smallest size grow to it here.
+  widgets = (): Widget[] => this.setting('widgets', starterWidgets()).map(fitWidget)
   saveWidgets = (widgets: Widget[]) => this.saveSetting('widgets', widgets.map(fitWidget))
 
   accounts(): Account[] {
