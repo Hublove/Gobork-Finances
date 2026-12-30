@@ -62,12 +62,14 @@ export function SafeToSpend({ act }: { act?: Act }) {
     )
   }
   const over = p.left < 0
-  const tone = p.state === 'over' ? 'var(--coral)' : p.state === 'fast' ? 'var(--honey)' : 'var(--mint)'
+  const tone = p.state === 'over' ? 'var(--hero-bad)' : p.state === 'fast' ? 'var(--hero-warn)' : 'var(--hero-fill)'
   const share = p.allowance! > 0 ? Math.min(1, Math.max(0, p.left / p.allowance!)) : 0
   const compact = width < 240 || height < 130
-  const days = height > 300 && width > 280
+  // With room to the side, the answer goes on the left and the days behind it on the right.
+  const beside = width > 520 && height > 150
+  const days = beside || (height > 300 && width > 280)
   const peak = Math.max(...p.days.map((d) => d.spent), 1)
-  const big = Math.min(width / 4.2, height * (days ? 0.27 : 0.42), 116)
+  const big = beside ? Math.min(width / 9, height * 0.3, 68) : Math.min(width / 5, height * (days ? 0.2 : 0.4), 68)
   const lands = p.daysLeft === 1 ? 'tomorrow' : nextPay
   const blown = budgets(data.transactions, data.categories, data.plan.payday, today).filter((b) => b.state === 'over').length
   const say = over ? `Over for this week. Pay lands ${lands}.`
@@ -75,29 +77,31 @@ export function SafeToSpend({ act }: { act?: Act }) {
     : p.state === 'fast' ? `Going a bit fast. ${round(p.perDay!)} a day gets you to ${nextPay}.`
     : `About ${round(p.perDay!)} a day until ${nextPay}.`
   return (
-    <div ref={ref} className="flex h-full min-h-0 flex-col justify-between gap-2">
-      <div>
-        <h2 className={cn('font-medium', compact ? 'text-[13px]' : 'text-[15px]')} style={{ color: 'var(--hero-ink-2)' }}>{act ? <button type="button" onClick={act.open}>{over ? 'Over this week' : 'Left to spend'}</button> : over ? 'Over this week' : 'Left to spend'}</h2>
-        <p className="font-semibold leading-none tracking-[-0.04em]" style={{ fontSize: Math.max(28, big), color: tone }}>{round(Math.abs(p.left))}</p>
-        {!compact && <p className="mt-2.5 text-[17px] font-medium leading-snug">{say}{blown > 0 && <span style={{ color: 'var(--honey)' }}> {over ? '' : 'But '}{plural(blown, 'budget')} {blown === 1 ? 'is' : 'are'} over.</span>}</p>}
+    <div ref={ref} className={cn('flex h-full min-h-0', beside ? 'gap-8' : 'flex-col gap-3')}>
+      <div className={cn('flex flex-col justify-between gap-3', beside ? 'w-[46%] shrink-0' : !days && 'h-full')}>
+        <div>
+          <h2 className="text-sm font-semibold leading-tight">{act ? <button type="button" onClick={act.open}>{over ? 'Over this week' : 'Left to spend'}</button> : over ? 'Over this week' : 'Left to spend'}</h2>
+          <p className="mt-2 font-semibold leading-none tracking-[-0.03em]" style={{ fontSize: Math.max(28, big), color: over ? tone : undefined }}>{round(Math.abs(p.left))}</p>
+          {!compact && <p className="mt-2.5 text-[15px] leading-snug" style={{ color: 'var(--hero-ink-2)' }}>{say}{blown > 0 && <span className="block font-medium" style={{ color: 'var(--hero-warn)' }}>{plural(blown, 'budget')} {blown === 1 ? 'is' : 'are'} over.</span>}</p>}
+        </div>
+        <div>
+          <div className="h-1.5 overflow-hidden rounded-full" style={{ background: 'var(--hero-track)' }}><div className="h-full rounded-full transition-[width] duration-500" style={{ width: `${share * 100}%`, background: tone }} /></div>
+          {!compact && <p className="mt-2 text-sm" style={{ color: 'var(--hero-ink-2)' }}>{round(p.spent)} spent of {round(p.allowance!)}</p>}
+        </div>
       </div>
       {days && (
-        <div className="flex min-h-0 flex-1 items-end gap-2 pt-2" role="img" aria-label={`Spent each day: ${p.days.filter((d) => d.date <= today).map((d) => `${fmtDate(d.date, { weekday: 'short' })} ${round(d.spent)}`).join(', ')}`}>
+        <div className="flex min-h-0 flex-1 items-end gap-2" role="img" aria-label={`Spent each day: ${p.days.filter((d) => d.date <= today).map((d) => `${fmtDate(d.date, { weekday: 'short' })} ${round(d.spent)}`).join(', ')}`}>
           {p.days.map((d) => (
             <div key={d.date} className="flex h-full min-w-0 flex-1 flex-col items-center justify-end gap-1.5" title={`${fmtDate(d.date, { weekday: 'long' })}: ${money(d.spent)}`}>
-              <span className="text-[13px] font-medium" style={{ color: d.date === today ? 'var(--hero-ink)' : 'var(--hero-ink-2)' }}>{d.date <= today ? round(d.spent) : ''}</span>
-              <span className="w-full max-w-14 rounded-t-md transition-[height]" style={d.date > today
-                ? { height: 3, background: 'var(--hero-track)' }
-                : { height: `${Math.max(3, (Math.max(0, d.spent) / peak) * 62)}%`, minHeight: 3, background: d.date === today ? tone : 'color-mix(in oklab, var(--mint) 45%, var(--hero))' }} />
-              <span className={cn('text-[13px]', d.date === today && 'font-bold')} style={{ color: d.date === today ? 'var(--hero-ink)' : 'var(--hero-ink-2)' }}>{d.date === today ? 'Today' : fmtDate(d.date, { weekday: 'short' })}</span>
+              <span className="text-[13px]" style={{ color: d.date === today ? 'var(--hero-ink)' : 'var(--hero-ink-2)' }}>{d.date <= today ? round(d.spent) : ''}</span>
+              <span className="w-full max-w-9 rounded-t-[3px] transition-[height]" style={d.date > today
+                ? { height: 2, background: 'var(--hero-track)' }
+                : { height: `${Math.max(2, (Math.max(0, d.spent) / peak) * 70)}%`, minHeight: 2, background: d.date === today ? tone : 'color-mix(in oklab, var(--hero-fill) 42%, var(--hero))' }} />
+              <span className={cn('text-[13px]', d.date === today && 'font-semibold')} style={{ color: d.date === today ? 'var(--hero-ink)' : 'var(--hero-ink-2)' }}>{d.date === today ? 'Today' : fmtDate(d.date, { weekday: 'short' })}</span>
             </div>
           ))}
         </div>
       )}
-      <div>
-        <div className="h-3 overflow-hidden rounded-full" style={{ background: 'var(--hero-track)' }}><div className="h-full rounded-full transition-[width] duration-500" style={{ width: `${share * 100}%`, background: tone }} /></div>
-        {!compact && <p className="mt-2 text-sm" style={{ color: 'var(--hero-ink-2)' }}>{round(p.spent)} spent of {round(p.allowance!)}{p.setAside > 0 && width > 380 ? `, after ${round(p.setAside)} set aside for bills and savings` : ''}</p>}
-      </div>
     </div>
   )
 }
@@ -119,7 +123,7 @@ export function NumberView({ w }: { w: Widget }) {
   const text = show(w, value)
   return (
     <div ref={ref} className="flex h-full flex-col justify-end">
-      <p className="font-semibold leading-none tracking-[-0.035em]" style={{ fontSize: Math.max(24, Math.min((width / text.length) * 1.7, height * 0.55, 96)) }}>{text}</p>
+      <p className="font-semibold leading-none tracking-[-0.035em]" style={{ fontSize: Math.max(24, Math.min((width / text.length) * 1.6, height * 0.5, 44)) }}>{text}</p>
       {diff !== null && height > 58 && (
         <p className={cn('mt-1.5 line-clamp-2 text-[13px] font-medium leading-tight', tone)}>
           {diff === 0 ? 'Same as ' : `${show(w, Math.abs(diff))} ${diff > 0 ? 'more' : w.query.measure === 'count' ? 'fewer' : 'less'} than `}{BEFORE[w.query.range]}
@@ -139,17 +143,17 @@ function useSlices(w: Widget) {
 export function BarsView({ w, act }: { w: Widget; act?: Act }) {
   const { slices, color, txns } = useSlices(w)
   const [ref, { height, width }] = useSize<HTMLDivElement>()
-  const fit = Math.max(1, Math.floor(height / 40))
+  const fit = Math.max(1, Math.floor(height / 36))
   const top = slices.slice(0, fit)
-  const row = Math.min(64, height / Math.max(1, top.length))
+  const row = Math.min(52, height / Math.max(1, top.length))
   const peak = Math.max(...slices.map((s) => Math.abs(s.value)), 1)
   return (
     <div ref={ref} className="flex h-full min-h-0 flex-col gap-0 overflow-hidden">
       {!slices.length && (w.query.groupBy === 'tag' ? <Nothing>No tagged purchases for these filters.</Nothing> : <Nothing />)}
       {top.map((s) => (
         <Piece key={s.key} style={{ height: row }} className={cn('flex w-full shrink-0 flex-col justify-center gap-1 rounded-lg text-left', act && 'hover:bg-sunken')} label={`${s.label}: ${w.query.measure === 'count' ? s.value : money(s.value)}`} onPick={act && (() => act.pick(s.label, inGroups(txns, w.query, [s.key])))}>
-          <div className="flex w-full items-baseline justify-between gap-2 text-sm"><span className="truncate">{s.label}</span><span className={cn('font-semibold', width < 120 && 'hidden')}>{show(w, s.value)}</span></div>
-          <div className="h-2 w-full"><div className="h-full min-w-1 rounded-r-[4px] transition-[width] duration-500" style={{ width: `${(Math.abs(s.value) / peak) * 100}%`, background: color(s) }} /></div>
+          <div className="flex w-full items-baseline justify-between gap-2 text-sm"><span className="flex min-w-0 items-center gap-2">{w.query.groupBy === 'category' && width > 160 && <span aria-hidden className="size-2.5 shrink-0 rounded-[3px]" style={{ background: color(s) }} />}<span className="truncate">{s.label}</span></span><span className={cn('font-semibold', width < 120 && 'hidden')}>{show(w, s.value)}</span></div>
+          <div className="h-1.5 w-full rounded-full bg-sunken"><div className="h-full min-w-1 rounded-full bg-accent transition-[width] duration-500" style={{ width: `${(Math.abs(s.value) / peak) * 100}%` }} /></div>
         </Piece>
       ))}
     </div>
@@ -168,7 +172,7 @@ export function ShareView({ w, act }: { w: Widget; act?: Act }) {
   return (
     <div ref={ref} className="flex h-full min-h-0 flex-col gap-3 overflow-hidden">
       {!total ? <Nothing /> : <>
-        <div className="flex h-7 shrink-0 gap-0.5" aria-hidden>
+        <div className="flex h-5 shrink-0 gap-0.5" aria-hidden>
           {slices.map((s, i) => <span key={s.key} className="h-full rounded-[4px]" title={`${s.label}: ${show(w, s.value)}, ${Math.round((s.value / total) * 100)}%`} style={{ flex: `${s.value} 0 3px`, background: paint(s, i) }} />)}
         </div>
         <ul className={cn('grid min-h-0 content-start gap-x-5 overflow-hidden text-sm', width > 380 && 'grid-cols-2')}>
@@ -201,7 +205,7 @@ export function TimeView({ w, act }: { w: Widget; act?: Act }) {
         {rows.map((r, i) => (
           <Piece key={r.start} className="group/bar relative min-w-0 flex-1 rounded-md hover:bg-accent/10" tabIndex={act && (i === rows.length - 1 ? 0 : -1)} label={`${long(r.start)}: ${show(w, r.value)}`}
             onPick={act && (() => act.pick(long(r.start), txns.filter((t) => t.date >= r.start && t.date <= bucketEnd(r.start, w.query.bucket))))}>
-            <span className={cn('pointer-events-none absolute top-0 z-10 hidden whitespace-nowrap rounded-xl border border-line bg-surface px-3 py-2 text-left text-sm group-hover/bar:block group-focus-visible/bar:block', i < rows.length / 2 ? 'left-0' : 'right-0')}><b className="block text-base font-semibold">{show(w, r.value)}</b><span className="text-ink-2">{long(r.start)}</span></span>
+            <span className={cn('pointer-events-none absolute top-0 z-10 hidden whitespace-nowrap rounded-control border border-line bg-surface px-3 py-2 text-left text-sm group-hover/bar:block group-focus-visible/bar:block', i < rows.length / 2 ? 'left-0' : 'right-0')}><b className="block text-base font-semibold">{show(w, r.value)}</b><span className="text-ink-2">{long(r.start)}</span></span>
           </Piece>
         ))}
       </div>
@@ -234,7 +238,7 @@ export function CalendarView({ w, act }: { w: Widget; act?: Act }) {
             <Piece key={d} label={`${fmtDate(d, { weekday: 'long', month: 'short', day: 'numeric' })}: ${d > today ? 'not here yet' : show(w, v)}`} tabIndex={act && (d === focusable ? 0 : -1)}
               onPick={act && !out && d <= today ? () => act.pick(fmtDate(d, { weekday: 'long', month: 'long', day: 'numeric' }), txns.filter((t) => t.date === d)) : undefined}
               className={cn('grid place-items-center overflow-hidden rounded-md text-xs', out && 'invisible', d === today && 'font-bold ring-2 ring-inset ring-accent', d > today && 'border border-dashed border-line')}
-              style={{ background: s ? `color-mix(in oklab, var(--accent) ${[0, 16, 32, 50, 90][s]}%, var(--surface))` : d > today ? 'transparent' : 'var(--sunken)', color: s === 4 ? 'var(--on-accent)' : s ? 'var(--ink)' : 'var(--ink-2)' }}>
+              style={{ background: s ? `color-mix(in oklab, var(--accent) ${[0, 12, 26, 44, 88][s]}%, var(--surface))` : d > today ? 'transparent' : 'var(--sunken)', color: s === 4 ? 'var(--on-accent)' : s ? 'var(--ink)' : 'var(--ink-2)' }}>
               {width > 330 && height > 240 && s > 0 ? show(w, v) : Number(d.slice(8))}
             </Piece>
           )
@@ -267,8 +271,8 @@ export function BudgetsView({ w, act }: { w: Widget; act?: Act }) {
   const { data, today } = useApp()
   const [ref, { width, height }] = useSize<HTMLDivElement>()
   const all = budgets(data.transactions, data.categories, data.plan.payday, today).filter((b) => !w.query.categories.length || w.query.categories.includes(b.category.id)).sort((a, b) => b.spent / b.budget - a.spent / a.budget)
-  const top = all.slice(0, Math.max(1, Math.floor(height / 52)))
-  const row = Math.min(76, height / Math.max(1, top.length))
+  const top = all.slice(0, Math.max(1, Math.floor(height / 46)))
+  const row = Math.min(60, height / Math.max(1, top.length))
   return (
     <div ref={ref} className="flex h-full min-h-0 flex-col overflow-hidden">
       {!all.length && <Nothing><a className="font-semibold text-accent underline underline-offset-4" href="#sorting">Set a budget</a> to see it here.</Nothing>}
@@ -281,8 +285,8 @@ export function BudgetsView({ w, act }: { w: Widget; act?: Act }) {
           </div>
           {b.state === 'over'
             // The mark is the limit, so how far past it you are shows at a glance.
-            ? <div className="flex h-2.5 w-full gap-[3px]"><div className="h-full rounded-l-full" style={{ width: `${(b.budget / b.spent) * 100}%`, background: 'color-mix(in oklab, var(--critical) 40%, var(--surface))' }} /><div className="h-full min-w-1.5 flex-1 rounded-r-full" style={{ background: 'var(--critical)' }} /></div>
-            : <div className="h-2.5 w-full overflow-hidden rounded-full bg-soft"><div className="h-full rounded-full transition-[width] duration-500" style={{ width: `${Math.max(0, (b.spent / b.budget) * 100)}%`, background: b.state === 'close' ? 'var(--warning)' : 'var(--accent)' }} /></div>}
+            ? <div className="flex h-1.5 w-full gap-[3px]"><div className="h-full rounded-l-full" style={{ width: `${(b.budget / b.spent) * 100}%`, background: 'color-mix(in oklab, var(--ink-2) 45%, var(--surface))' }} /><div className="h-full min-w-1.5 flex-1 rounded-r-full" style={{ background: 'var(--critical)' }} /></div>
+            : <div className="h-1.5 w-full overflow-hidden rounded-full bg-sunken"><div className="h-full rounded-full transition-[width] duration-500" style={{ width: `${Math.max(0, (b.spent / b.budget) * 100)}%`, background: b.state === 'close' ? 'var(--warning)' : 'var(--accent)' }} /></div>}
         </Piece>
       ))}
     </div>
@@ -303,7 +307,7 @@ export function RenewalsView({ w }: { w: Widget }) {
   return (
     <div ref={ref} className="flex h-full min-h-0 flex-col overflow-hidden">
       {!live.length ? <Nothing>No subscriptions spotted yet.</Nothing> : <>
-        <p className="flex h-10 shrink-0 items-baseline gap-1.5"><span className="text-[28px] font-semibold leading-none tracking-tight">{round(total)}</span><span className="text-sm text-ink-2">a month{width > 200 && ' in subscriptions'}</span></p>
+        <p className="flex h-10 shrink-0 items-baseline gap-1.5"><span className="text-2xl font-semibold leading-none tracking-tight">{round(total)}</span><span className="text-sm text-ink-2">a month{width > 200 && ' in subscriptions'}</span></p>
         {width > 170 && rows > 0 && <div className="min-h-0 flex-1">{live.slice(0, rows).map((r) => (
           <div key={r.key} className="flex h-10 items-center gap-2 text-sm">
             <span className="truncate font-medium">{r.name}</span>
@@ -316,7 +320,7 @@ export function RenewalsView({ w }: { w: Widget }) {
     </div>
   )
 }
-export const Flag = ({ children }: { children: ReactNode }) => <span className="shrink-0 whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-semibold text-(--honey-ink)" style={{ background: 'var(--honey)' }}>{children}</span>
+export const Flag = ({ children }: { children: ReactNode }) => <span className="shrink-0 whitespace-nowrap rounded-[5px] bg-flag px-1.5 py-0.5 text-xs font-semibold text-flag-ink">{children}</span>
 
 export function LoanView() {
   const { data, today } = useApp()
@@ -328,7 +332,7 @@ export function LoanView() {
   const done = months !== null && Number.isFinite(months) ? fmtDate(`${Number(today.slice(0, 4)) + Math.floor((Number(today.slice(5, 7)) - 1 + months) / 12)}-${String(((Number(today.slice(5, 7)) - 1 + months) % 12) + 1).padStart(2, '0')}-01`, { month: 'short', year: 'numeric' }) : null
   return (
     <div ref={ref} className="flex h-full flex-col justify-end">
-      <p className="font-semibold leading-none tracking-tight" style={{ fontSize: Math.max(22, Math.min(width / 5, height * 0.5, 56)) }}>{round(now.cents)}</p>
+      <p className="font-semibold leading-none tracking-tight" style={{ fontSize: Math.max(22, Math.min(width / 5, height * 0.5, 44)) }}>{round(now.cents)}</p>
       {height > 48 && <p className="mt-1.5 truncate text-[13px] text-ink-2">{now.cents === 0 ? 'Paid off' : months === Infinity ? "Payment doesn't cover interest" : done ? `Done ${done}` : width > 200 ? 'Add rate and payment for a finish date' : 'No finish date yet'}</p>}
     </div>
   )

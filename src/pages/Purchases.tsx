@@ -28,7 +28,7 @@ export function Purchases() {
   }, { from: '0000-01-01', to: '9999-12-31' }), [data, search, category, tag, account])
   const out = txns.filter((t) => t.category !== 'transfer' && t.category !== 'income').reduce((s, t) => s - t.amountCents, 0)
   if (!data.transactions.length) {
-    return <><PageTitle>Purchases</PageTitle><Card className="py-10 text-center"><h2 className="text-lg font-semibold">No purchases yet</h2><p className="mt-1 text-ink-2">They show up here once you add a bank file.</p><Button look="solid" className="mt-5" onClick={() => { location.hash = 'import' }}>Import a file</Button></Card></>
+    return <><PageTitle>Purchases</PageTitle><Card className="py-10 text-center"><h2 className="text-base font-semibold">No purchases yet</h2><p className="mt-1 text-ink-2">They show up here once you add a bank file.</p><Button look="solid" className="mt-5" onClick={() => { location.hash = 'import' }}>Import a file</Button></Card></>
   }
   return (
     <>
