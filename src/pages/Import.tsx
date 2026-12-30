@@ -114,7 +114,7 @@ export function Import() {
         )
       })}
 
-      <div className="mt-9 grid grid-cols-1 gap-9 lg:grid-cols-2">
+      <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-2">
         <section><h2 className="mb-3 text-[17px] font-semibold">Where to get the files</h2><Card className="space-y-4">{HOW.map((h) => <div key={h.bank}><h3 className="font-semibold">{h.bank}</h3><p className="text-[15px] text-ink-2">{h.steps}</p></div>)}</Card></section>
         {data.imports.length > 0 && <section><h2 className="mb-3 text-[17px] font-semibold">Past imports</h2><Card className="py-2"><ul className="divide-y divide-line">{data.imports.map((r) => (
           <li key={r.id} className="py-3">

@@ -68,7 +68,7 @@ export function SafeToSpend({ act }: { act?: Act }) {
   const compact = width < 240 || height < 130
   // With room to the side, the answer goes on the left and the days behind it on the right.
   const beside = width > 520 && height > 150
-  const days = beside || (height > 300 && width > 280)
+  const days = beside || (height > 250 && width > 280)
   const peak = Math.max(...p.days.map((d) => d.spent), 1)
   const big = beside ? Math.min(width / 9, height * 0.3, 68) : Math.min(width / 5, height * (days ? 0.2 : 0.4), 68)
   const lands = p.daysLeft === 1 ? 'tomorrow' : nextPay
@@ -86,7 +86,7 @@ export function SafeToSpend({ act }: { act?: Act }) {
           {!compact && <p className="mt-2.5 text-[15px] leading-snug" style={{ color: 'var(--hero-ink-2)' }}>{say}{blown > 0 && <span className="block font-medium" style={{ color: 'var(--hero-warn)' }}>{plural(blown, 'budget')} {blown === 1 ? 'is' : 'are'} over.</span>}</p>}
         </div>
         <div>
-          <div className="h-1.5 overflow-hidden rounded-full" style={{ background: 'var(--hero-track)' }}><div className="h-full rounded-full transition-[width] duration-500" style={{ width: `${share * 100}%`, background: tone }} /></div>
+          <div className="h-1.5 overflow-hidden " style={{ background: 'var(--hero-track)' }}><div className="h-full  transition-[width] duration-500" style={{ width: `${share * 100}%`, background: tone }} /></div>
           {!compact && <p className="mt-2 text-sm" style={{ color: 'var(--hero-ink-2)' }}>{round(p.spent)} spent of {round(p.allowance!)}</p>}
         </div>
       </div>
@@ -95,7 +95,7 @@ export function SafeToSpend({ act }: { act?: Act }) {
           {p.days.map((d) => (
             <div key={d.date} className="flex h-full min-w-0 flex-1 flex-col items-center justify-end gap-1.5" title={`${fmtDate(d.date, { weekday: 'long' })}: ${money(d.spent)}`}>
               <span className="text-[13px]" style={{ color: d.date === today ? 'var(--hero-ink)' : 'var(--hero-ink-2)' }}>{d.date <= today ? round(d.spent) : ''}</span>
-              <span className="w-full max-w-9 rounded-t-[3px] transition-[height]" style={d.date > today
+              <span className="w-full max-w-9  transition-[height]" style={d.date > today
                 ? { height: 2, background: 'var(--hero-track)' }
                 : { height: `${Math.max(2, (Math.max(0, d.spent) / peak) * 70)}%`, minHeight: 2, background: d.date === today ? tone : 'color-mix(in oklab, var(--hero-fill) 42%, var(--hero))' }} />
               <span className={cn('text-[13px]', d.date === today && 'font-semibold')} style={{ color: d.date === today ? 'var(--hero-ink)' : 'var(--hero-ink-2)' }}>{d.date === today ? 'Today' : fmtDate(d.date, { weekday: 'short' })}</span>
@@ -152,9 +152,9 @@ export function BarsView({ w, act }: { w: Widget; act?: Act }) {
     <div ref={ref} className="flex h-full min-h-0 flex-col gap-0 overflow-hidden">
       {!slices.length && (w.query.groupBy === 'tag' ? <Nothing>No tagged purchases for these filters.</Nothing> : <Nothing />)}
       {top.map((s) => (
-        <Piece key={s.key} style={{ height: row }} className={cn('flex w-full shrink-0 flex-col justify-center gap-1 rounded-lg text-left', act && 'hover:bg-sunken')} label={`${s.label}: ${w.query.measure === 'count' ? s.value : money(s.value)}`} onPick={act && (() => act.pick(s.label, inGroups(txns, w.query, [s.key])))}>
-          <div className="flex w-full items-baseline justify-between gap-2 text-sm"><span className="flex min-w-0 items-center gap-2">{w.query.groupBy === 'category' && width > 160 && <span aria-hidden className="size-2.5 shrink-0 rounded-[3px]" style={{ background: color(s) }} />}<span className="truncate">{s.label}</span></span><span className={cn('font-semibold', width < 120 && 'hidden')}>{show(w, s.value)}</span></div>
-          <div className="h-1.5 w-full rounded-full bg-sunken"><div className="h-full min-w-1 rounded-full bg-accent transition-[width] duration-500" style={{ width: `${(Math.abs(s.value) / peak) * 100}%` }} /></div>
+        <Piece key={s.key} style={{ height: row }} className={cn('flex w-full shrink-0 flex-col justify-center gap-1 rounded-control text-left', act && 'hover:bg-sunken')} label={`${s.label}: ${w.query.measure === 'count' ? s.value : money(s.value)}`} onPick={act && (() => act.pick(s.label, inGroups(txns, w.query, [s.key])))}>
+          <div className="flex w-full items-baseline justify-between gap-2 text-sm"><span className="flex min-w-0 items-center gap-2">{w.query.groupBy === 'category' && width > 160 && <span aria-hidden className="size-2.5 shrink-0 rounded-[1px]" style={{ background: color(s) }} />}<span className="truncate">{s.label}</span></span><span className={cn('font-semibold', width < 120 && 'hidden')}>{show(w, s.value)}</span></div>
+          <div className="h-1.5 w-full  bg-sunken"><div className="h-full min-w-1  bg-accent transition-[width] duration-500" style={{ width: `${(Math.abs(s.value) / peak) * 100}%` }} /></div>
         </Piece>
       ))}
     </div>
@@ -174,11 +174,11 @@ export function ShareView({ w, act }: { w: Widget; act?: Act }) {
     <div ref={ref} className="flex h-full min-h-0 flex-col gap-3 overflow-hidden">
       {!total ? <Nothing /> : <>
         <div className="flex h-5 shrink-0 gap-0.5" aria-hidden>
-          {slices.map((s, i) => <span key={s.key} className="h-full rounded-[4px]" title={`${s.label}: ${show(w, s.value)}, ${Math.round((s.value / total) * 100)}%`} style={{ flex: `${s.value} 0 3px`, background: paint(s, i) }} />)}
+          {slices.map((s, i) => <span key={s.key} className="h-full rounded-none" title={`${s.label}: ${show(w, s.value)}, ${Math.round((s.value / total) * 100)}%`} style={{ flex: `${s.value} 0 3px`, background: paint(s, i) }} />)}
         </div>
         <ul className={cn('grid min-h-0 content-start gap-x-5 overflow-hidden text-sm', width > 380 && 'grid-cols-2')}>
           {slices.slice(0, Math.max(1, Math.floor((height - 40) / 26) * (width > 380 ? 2 : 1))).map((s, i) => (
-            <li key={s.key}><Piece className={cn('flex h-[26px] w-full items-center gap-2 rounded-md text-left', act && 'hover:bg-sunken')} label={`${s.label}: ${show(w, s.value)}, ${Math.round((s.value / total) * 100)}%`} onPick={act && (() => act.pick(s.label, inGroups(txns, w.query, s.key === '…' ? positive.slice(5).map((x) => x.key) : [s.key])))}><span className="size-2.5 shrink-0 rounded-[3px]" style={{ background: paint(s, i) }} /><span className="truncate">{s.label}</span><span className="ml-auto font-semibold">{Math.round((s.value / total) * 100)}%</span></Piece></li>
+            <li key={s.key}><Piece className={cn('flex h-[26px] w-full items-center gap-2 rounded-none text-left', act && 'hover:bg-sunken')} label={`${s.label}: ${show(w, s.value)}, ${Math.round((s.value / total) * 100)}%`} onPick={act && (() => act.pick(s.label, inGroups(txns, w.query, s.key === '…' ? positive.slice(5).map((x) => x.key) : [s.key])))}><span className="size-2.5 shrink-0 rounded-[1px]" style={{ background: paint(s, i) }} /><span className="truncate">{s.label}</span><span className="ml-auto font-semibold">{Math.round((s.value / total) * 100)}%</span></Piece></li>
           ))}
         </ul>
       </>}
@@ -204,7 +204,7 @@ export function TimeView({ w, act }: { w: Widget; act?: Act }) {
       {/* The whole height above each bar can be tapped, so a small week is as easy to hit as a big one. */}
       <div className="absolute right-0 top-0 flex" style={{ left: side ? 48 : 0, bottom: tiny ? 0 : 22 }} onKeyDown={arrows}>
         {rows.map((r, i) => (
-          <Piece key={r.start} className="group/bar relative min-w-0 flex-1 rounded-md hover:bg-accent/10" tabIndex={act && (i === rows.length - 1 ? 0 : -1)} label={`${long(r.start)}: ${show(w, r.value)}`}
+          <Piece key={r.start} className="group/bar relative min-w-0 flex-1 rounded-none hover:bg-accent/10" tabIndex={act && (i === rows.length - 1 ? 0 : -1)} label={`${long(r.start)}: ${show(w, r.value)}`}
             onPick={act && (() => act.pick(long(r.start), txns.filter((t) => t.date >= r.start && t.date <= bucketEnd(r.start, w.query.bucket))))}>
             <span className={cn('pointer-events-none absolute top-0 z-10 hidden whitespace-nowrap rounded-control border border-line bg-surface px-3 py-2 text-left text-sm group-hover/bar:block group-focus-visible/bar:block', i < rows.length / 2 ? 'left-0' : 'right-0')}><b className="block text-base font-semibold">{show(w, r.value)}</b><span className="text-ink-2">{long(r.start)}</span></span>
           </Piece>
@@ -238,7 +238,7 @@ export function CalendarView({ w, act }: { w: Widget; act?: Act }) {
           return (
             <Piece key={d} label={`${fmtDate(d, { weekday: 'long', month: 'short', day: 'numeric' })}: ${d > today ? 'not here yet' : show(w, v)}`} tabIndex={act && (d === focusable ? 0 : -1)}
               onPick={act && !out && d <= today ? () => act.pick(fmtDate(d, { weekday: 'long', month: 'long', day: 'numeric' }), txns.filter((t) => t.date === d)) : undefined}
-              className={cn('grid place-items-center overflow-hidden rounded-md text-xs', out && 'invisible', d === today && 'font-bold ring-2 ring-inset ring-accent', d > today && 'border border-dashed border-line')}
+              className={cn('grid place-items-center overflow-hidden rounded-none text-xs', out && 'invisible', d === today && 'font-bold ring-2 ring-inset ring-accent', d > today && 'border border-dashed border-line')}
               style={{ background: s ? `color-mix(in oklab, var(--accent) ${[0, 12, 26, 44, 88][s]}%, var(--surface))` : d > today ? 'transparent' : 'var(--sunken)', color: s === 4 ? 'var(--on-accent)' : s ? 'var(--ink)' : 'var(--ink-2)' }}>
               {width > 330 && height > 240 && s > 0 ? show(w, v) : Number(d.slice(8))}
             </Piece>
@@ -278,7 +278,7 @@ export function BudgetsView({ w, act }: { w: Widget; act?: Act }) {
     <div ref={ref} className="flex h-full min-h-0 flex-col overflow-hidden">
       {!all.length && <Nothing><a className="font-semibold text-accent underline underline-offset-4" href="#sorting">Set a budget</a> to see it here.</Nothing>}
       {top.map((b) => (
-        <Piece key={b.category.id} style={{ height: row }} className={cn('flex w-full shrink-0 flex-col justify-center gap-1.5 rounded-lg text-left', act && 'hover:bg-sunken')} onPick={act && (() => act.pick(b.category.name, b.txns))}
+        <Piece key={b.category.id} style={{ height: row }} className={cn('flex w-full shrink-0 flex-col justify-center gap-1.5 rounded-control text-left', act && 'hover:bg-sunken')} onPick={act && (() => act.pick(b.category.name, b.txns))}
           label={`${b.category.name}: ${money(b.spent)} of ${money(b.budget)} this ${b.category.budgetPeriod === 'week' ? 'pay week' : 'month'}, ${b.state === 'over' ? `${round(-b.left)} over` : `${round(b.left)} left`}`}>
           <div className="flex w-full items-baseline justify-between gap-2 text-sm">
             <span className="truncate font-medium">{b.category.name}</span>
@@ -286,8 +286,8 @@ export function BudgetsView({ w, act }: { w: Widget; act?: Act }) {
           </div>
           {b.state === 'over'
             // The mark is the limit, so how far past it you are shows at a glance.
-            ? <div className="flex h-1.5 w-full gap-[3px]"><div className="h-full rounded-l-full" style={{ width: `${(b.budget / b.spent) * 100}%`, background: 'color-mix(in oklab, var(--ink-2) 45%, var(--surface))' }} /><div className="h-full min-w-1.5 flex-1 rounded-r-full" style={{ background: 'var(--critical)' }} /></div>
-            : <div className="h-1.5 w-full overflow-hidden rounded-full bg-sunken"><div className="h-full rounded-full transition-[width] duration-500" style={{ width: `${Math.max(0, (b.spent / b.budget) * 100)}%`, background: b.state === 'close' ? 'var(--warning)' : 'var(--accent)' }} /></div>}
+            ? <div className="flex h-1.5 w-full gap-[3px]"><div className="h-full " style={{ width: `${(b.budget / b.spent) * 100}%`, background: 'color-mix(in oklab, var(--ink-2) 45%, var(--surface))' }} /><div className="h-full min-w-1.5 flex-1 " style={{ background: 'var(--critical)' }} /></div>
+            : <div className="h-1.5 w-full overflow-hidden  bg-sunken"><div className="h-full  transition-[width] duration-500" style={{ width: `${Math.max(0, (b.spent / b.budget) * 100)}%`, background: b.state === 'close' ? 'var(--warning)' : 'var(--accent)' }} /></div>}
         </Piece>
       ))}
     </div>
@@ -321,7 +321,7 @@ export function RenewalsView({ w }: { w: Widget }) {
     </div>
   )
 }
-export const Flag = ({ children }: { children: ReactNode }) => <span className="shrink-0 whitespace-nowrap rounded-[5px] bg-flag px-1.5 py-0.5 text-xs font-semibold text-flag-ink">{children}</span>
+export const Flag = ({ children }: { children: ReactNode }) => <span className="shrink-0 whitespace-nowrap rounded-control bg-flag px-1.5 py-0.5 text-xs font-semibold text-flag-ink">{children}</span>
 
 export function LoanView() {
   const { data, today } = useApp()
