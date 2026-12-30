@@ -23,7 +23,7 @@ function Row({ r, soon }: { r: Renewal; soon?: boolean }) {
   const thisYear = today.slice(0, 4)
   const peak = Math.max(...r.byYear.map((y) => y.cents), 1)
   return (
-    <div ref={card} data-renewal={r.key} tabIndex={-1} role="group" aria-label={r.name} className={cn('flex flex-col gap-4 rounded-card border border-line bg-surface p-5', soon && 'border-accent/60')}>
+    <div ref={card} data-renewal={r.key} tabIndex={-1} role="group" aria-label={r.name} className={cn('flex flex-col gap-4 bg-surface p-5 shadow-[0_0_0_1px_var(--line)]', soon && 'border-t-2 border-t-accent pt-[18px]')}>
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0"><h3 className="flex flex-wrap items-center gap-2 text-base font-semibold leading-tight">{r.name}{r.chargedAfterCancel && <Flag>Charged after cancelling</Flag>}{r.wasCents !== null && <Flag>Was {money(r.wasCents)}</Flag>}{r.isNew && <Flag>New</Flag>}</h3>
           <p className="mt-1 text-[15px] text-ink-2">{r.status === 'cancelled' ? `Last charged ${fmtDate(r.lastDate)}` : r.ended ? `No charge since ${fmtDate(r.lastDate)}` : `Renews ${when(r.nextDate, today)}`}</p></div>
@@ -51,7 +51,7 @@ function Bills({ rows }: { rows: Renewal[] }) {
   const { today, markRenewal } = useApp()
   if (!rows.length) return null
   return (
-    <section className="mb-8">
+    <section className="mb-6">
       <h2 className="text-[17px] font-semibold">Bills you already plan for</h2>
       <p className="text-[15px] text-ink-2">From <a href="#plan" className="font-semibold text-accent underline underline-offset-4">Plan</a>, and loan payments. Not counted above.</p>
       <Card className="mt-3 py-2"><ul className="divide-y divide-line">{rows.map((r) => (
@@ -81,7 +81,7 @@ export function Renewals() {
       {live.length > 0 && <Summary value={round(monthly(live))} label={`a month across ${plural(live.length, 'subscription')}`}
         more={[{ value: round(live.reduce((n, r) => n + r.yearlyCents, 0)), label: 'a year' }, ...(bills.length ? [{ value: round(monthly(bills)), label: 'a month in bills, listed below' }] : [])]} />}
       {!groups.length && !bills.length && <Card className="py-10 text-center"><h2 className="text-base font-semibold">No repeating charges spotted yet</h2><p className="mx-auto mt-1 max-w-md text-ink-2">Import about three months of history so there's enough to spot a pattern. You can also open any purchase and mark it as renewing.</p></Card>}
-      {groups.map((g) => <section key={g.name} className="mb-8"><h2 className="text-[17px] font-semibold">{g.name}</h2>{g.about && <p className="text-[15px] text-ink-2">{g.about}</p>}<div className="mt-3 grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">{g.rows.map((r) => <Row key={r.key} r={r} soon={alerting.has(r.key)} />)}</div></section>)}
+      {groups.map((g) => <section key={g.name} className="mb-6"><h2 className="text-[17px] font-semibold">{g.name}</h2>{g.about && <p className="text-[15px] text-ink-2">{g.about}</p>}<div className="mt-3 grid grid-cols-1 gap-px p-px md:grid-cols-2 xl:grid-cols-3">{g.rows.map((r) => <Row key={r.key} r={r} soon={alerting.has(r.key)} />)}</div></section>)}
       <Bills rows={bills} />
       {start && groups.length > 0 && <p className="text-sm text-ink-2">Totals only go back to {fmtDate(start, { month: 'long', day: 'numeric', year: 'numeric' })}, where your imported files begin.</p>}
       {ignored.length > 0 && <details className="mt-4 text-sm"><summary className="font-semibold text-accent">Hidden ({ignored.length})</summary><ul className="mt-2 max-w-md">{ignored.map((m) => <li key={m.key} className="flex items-center justify-between gap-3 capitalize">{m.key.split('|')[0]}<Button size="sm" look="ghost" onClick={() => void markRenewal({ key: m.key, name: m.key.split('|')[0]!.replace(/\b\w/g, (c) => c.toUpperCase()) }, null)}>Bring back</Button></li>)}</ul></details>}

@@ -165,7 +165,7 @@ export function Provider({ children, loading }: { children: ReactNode; loading: 
   }
 
   const again = async () => { setTrying(true); await load().catch((e: Error) => setError(e.message)); setTrying(false) }
-  if (error && !data) return <main className="mx-auto max-w-md p-8 pt-24"><h1 className="text-2xl font-semibold">Your server isn't answering</h1><p className="mt-2 text-ink-2" role="status">{trying ? 'Trying again…' : error}</p><button type="button" disabled={trying} className="mt-5 min-h-11 rounded-full bg-accent px-5 font-semibold text-on-accent disabled:opacity-60" onClick={() => void again()}>{trying ? 'Trying…' : 'Try again'}</button></main>
+  if (error && !data) return <main className="mx-auto max-w-md p-8 pt-24"><h1 className="text-2xl font-semibold">Your server isn't answering</h1><p className="mt-2 text-ink-2" role="status">{trying ? 'Trying again…' : error}</p><button type="button" disabled={trying} className="mt-5 min-h-11  bg-accent px-5 font-semibold text-on-accent disabled:opacity-60" onClick={() => void again()}>{trying ? 'Trying…' : 'Try again'}</button></main>
   if (!data) return loading
   return (
     <Ctx.Provider value={{

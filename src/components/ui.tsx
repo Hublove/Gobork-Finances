@@ -65,8 +65,8 @@ export function hasMistake(button: HTMLElement): boolean {
 }
 
 export const Card = ({ className, ...p }: ComponentProps<'section'>) => <section className={cn('rounded-card border border-line bg-surface p-5', className)} {...p} />
-export const Dot = ({ color }: { color: number | null | undefined }) => <span aria-hidden className="inline-block size-2.5 shrink-0 rounded-[3px]" style={{ background: colorVar(color) }} />
-export const TagPill = ({ children, className }: { children: ReactNode; className?: string }) => <span className={cn('inline-flex items-center whitespace-nowrap rounded-[5px] border border-line bg-sunken px-1.5 text-[13px] leading-5 text-ink-2', className)}>{children}</span>
+export const Dot = ({ color }: { color: number | null | undefined }) => <span aria-hidden className="inline-block size-2.5 shrink-0 rounded-[1px]" style={{ background: colorVar(color) }} />
+export const TagPill = ({ children, className }: { children: ReactNode; className?: string }) => <span className={cn('inline-flex items-center whitespace-nowrap rounded-control border border-line bg-sunken px-1.5 text-[13px] leading-5 text-ink-2', className)}>{children}</span>
 
 /** Pick any number of options, or just one with `single`. */
 export function Chips<T extends string | number>({ options, value, onChange, empty, single, label }: { single?: boolean; label?: string; options: { id: T; name: string; color?: number | null }[]; value: T[]; onChange: (v: T[]) => void; empty?: string }) {
@@ -95,7 +95,7 @@ export function Sheet({ open, onClose, title, description, children, footer, edi
     <Dialog.Root open={open} onOpenChange={(o) => !o && leave()}>
       <Dialog.Portal>
         <Dialog.Overlay className="fixed inset-0 z-40 bg-(--scrim)" />
-        <Dialog.Content onInteractOutside={(e) => { if ((e.detail.originalEvent.target as Element | null)?.closest?.('[data-sonner-toaster]')) e.preventDefault() }} {...(description ? {} : { 'aria-describedby': undefined })} className="fixed inset-x-0 bottom-0 z-50 flex max-h-[92dvh] flex-col rounded-t-2xl bg-page outline-none sm:inset-y-0 sm:left-auto sm:right-0 sm:max-h-none sm:w-[460px] sm:rounded-none sm:border-l sm:border-line">
+        <Dialog.Content onInteractOutside={(e) => { if ((e.detail.originalEvent.target as Element | null)?.closest?.('[data-sonner-toaster]')) e.preventDefault() }} {...(description ? {} : { 'aria-describedby': undefined })} className="fixed inset-x-0 bottom-0 z-50 flex max-h-[92dvh] flex-col border-t border-line bg-page outline-none sm:inset-y-0 sm:left-auto sm:right-0 sm:max-h-none sm:w-[460px] sm:rounded-none sm:border-l sm:border-line">
           <header className="flex items-start justify-between gap-3 px-5 pb-3 pt-5">
             <div className="min-w-0">
               <Dialog.Title className="text-[17px] font-semibold">{title}</Dialog.Title>
@@ -139,7 +139,7 @@ export function PageTitle({ children, aside, sub }: { children: ReactNode; aside
 }
 /** The main figure of a page, in a plain strip with whatever explains it beside it. */
 export const Summary = ({ value, label, bad, more }: { value: ReactNode; label: ReactNode; bad?: boolean; more?: { value: ReactNode; label: ReactNode }[] }) => (
-  <dl className="mb-8 rounded-card border border-line bg-surface py-4 max-sm:grid max-sm:grid-cols-2 max-sm:gap-y-3 sm:flex sm:flex-wrap sm:divide-x sm:divide-line">
+  <dl className="mb-6 rounded-card border border-line bg-surface py-4 max-sm:grid max-sm:grid-cols-2 max-sm:gap-y-3 sm:flex sm:flex-wrap sm:divide-x sm:divide-line">
     <div className="flex flex-col-reverse justify-end px-5 max-sm:col-span-2 sm:pr-10"><dt className="mt-1 text-[15px] text-ink-2">{label}</dt><dd className={cn('text-[34px] font-semibold leading-none tracking-tight', bad && 'text-bad')}>{value}</dd></div>
     {more?.map((m, i) => <div key={i} className="flex flex-col-reverse justify-end px-5 max-sm:border-t max-sm:border-line max-sm:pt-3 sm:pr-10"><dt className="mt-1 text-[15px] text-ink-2">{m.label}</dt><dd className="text-xl font-semibold leading-[34px] tracking-tight">{m.value}</dd></div>)}
   </dl>

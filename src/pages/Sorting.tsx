@@ -41,12 +41,12 @@ function CheckThese() {
   if (!groups.size) return null
   const ids = data.suggestions.map((s) => s.txnId)
   return (
-    <section className="mb-9" id="check">
+    <section className="mb-6" id="check">
       <div className="mb-3 flex flex-wrap items-end justify-between gap-3">
         <div><h2 className="text-[17px] font-semibold">Check these</h2><p className="text-[15px] text-ink-2">You changed {ids.length === 1 ? 'this' : `these ${ids.length}`} by hand, and a rule now says something else.</p></div>
         {groups.size > 1 && <div className="flex flex-wrap items-center gap-2"><span className="text-sm font-semibold">All {ids.length}:</span><Choices small ids={ids} both={data.suggestions.some((s) => s.add.length)} /></div>}
       </div>
-      <div className="grid grid-cols-1 gap-3 lg:grid-cols-2 lg:gap-x-9">
+      <div className="grid grid-cols-1 gap-3 lg:grid-cols-2 lg:gap-x-6">
         {[...groups].map(([key, items]) => {
           const { t, s } = items[0]!
           const next = after(t, s)
@@ -109,14 +109,14 @@ export function Sorting() {
       <PageTitle>Budgets and rules</PageTitle>
       {data.lastChange && <div className="-mt-2 mb-6 flex flex-wrap items-center gap-x-3 gap-y-2 text-[15px]"><p className="text-ink-2">Last change: <span className="font-medium text-ink">{data.lastChange.summary}</span></p><Button size="sm" onClick={() => void undo(data.lastChange!.id)}><Undo2 size={16} />Undo it</Button></div>}
       <CheckThese />
-      <div className="grid grid-cols-1 gap-9 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
         <section>
           <div className="mb-3 flex items-center justify-between"><h2 className="text-[17px] font-semibold">Budget categories</h2><Button size="sm" onClick={() => setCat({ id: `c-${Date.now().toString(36)}`, name: '', color: null, budgetCents: null, budgetPeriod: 'week' })}><Plus size={16} />Add</Button></div>
           <Card className="p-2">{data.categories.map((c) => (
             <button key={c.id} type="button" onClick={() => setCat(c)} className="flex min-h-12 w-full items-center gap-3 rounded-control px-3 text-left hover:bg-sunken"><Dot color={c.color} /><span className="flex-1 font-medium">{c.name}</span><span className="text-[15px] text-ink-2">{!isSpendCategory(c.id) ? 'Not spending' : c.budgetCents ? <><b className="font-semibold text-ink">{money(c.budgetCents)}</b> a {c.budgetPeriod === 'week' ? 'pay week' : 'month'}</> : 'No budget'}</span></button>
           ))}</Card>
         </section>
-        <div className="space-y-9">
+        <div className="space-y-6">
           <section>
             <div className="mb-3 flex items-center justify-between"><h2 className="text-[17px] font-semibold">Rules</h2><Button size="sm" onClick={() => setRule(blankRule())}><Plus size={16} />Add</Button></div>
             <Card className="py-2">{data.rules.length ? <ul className="divide-y divide-line">{data.rules.map((r) => <RuleLine key={r.id} r={r} onEdit={() => setRule(r)} />)}</ul> : <p className="py-4 text-ink-2">No rules yet. Tag a purchase and the app will offer to make one.</p>}</Card>

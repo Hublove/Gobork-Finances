@@ -9,7 +9,7 @@ export default function TimeChart({ rows, tiny, side, label, value, latest }: { 
         {!tiny && <CartesianGrid vertical={false} stroke="var(--line)" />}
         <XAxis dataKey="start" hide={tiny} tickFormatter={label} tick={{ fill: 'var(--ink-2)', fontSize: 12 }} tickLine={false} axisLine={{ stroke: 'var(--line)' }} minTickGap={14} height={AXIS.bottom} />
         <YAxis hide={!side} width={AXIS.left} tickCount={4} tickFormatter={value} tick={{ fill: 'var(--ink-2)', fontSize: 12 }} tickLine={false} axisLine={false} />
-        <Bar dataKey="value" maxBarSize={24} radius={[3, 3, 0, 0]} isAnimationActive={false}>
+        <Bar dataKey="value" maxBarSize={24} isAnimationActive={false}>
           {rows.map((r, i) => <Cell key={r.start} fill={i === rows.length - 1 && latest ? 'var(--accent)' : 'color-mix(in oklab, var(--accent) 36%, var(--surface))'} />)}
         </Bar>
       </BarChart>

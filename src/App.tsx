@@ -70,7 +70,7 @@ function Shell() {
               <li key={id} className={cn('max-md:flex-1', id === 'import' && 'md:max-lg:ml-auto lg:mt-3 lg:border-t lg:border-line lg:pt-3')}>
                 <a href={`#${id}`} aria-current={page === id ? 'page' : undefined} className={cn('relative flex items-center gap-2 font-medium transition-colors max-md:min-h-14 max-md:flex-col max-md:justify-center max-md:gap-1 max-md:text-[11px] md:max-lg:min-h-12 md:max-lg:border-b-2 md:px-3 md:text-[15px] lg:min-h-10 lg:gap-3 lg:rounded-control', page === id ? 'text-accent md:max-lg:border-accent lg:bg-soft' : 'text-ink-2 hover:text-ink md:max-lg:border-transparent lg:hover:bg-sunken')}>
                   <Icon size={19} /><span className="lg:hidden">{short}</span><span className="whitespace-nowrap max-lg:hidden">{name}</span>
-                  {!!badges[id] && <span className="grid h-[18px] min-w-[18px] place-items-center rounded-[5px] bg-accent px-1 text-[11px] font-semibold text-on-accent max-md:absolute max-md:left-1/2 max-md:top-1 max-md:ml-2.5 lg:ml-auto" aria-label={`${badges[id]} waiting`}>{badges[id]}</span>}
+                  {!!badges[id] && <span className="grid h-[18px] min-w-[18px] place-items-center rounded-control bg-accent px-1 text-[11px] font-semibold text-on-accent max-md:absolute max-md:left-1/2 max-md:top-1 max-md:ml-2.5 lg:ml-auto" aria-label={`${badges[id]} waiting`}>{badges[id]}</span>}
                 </a>
               </li>
             ))}

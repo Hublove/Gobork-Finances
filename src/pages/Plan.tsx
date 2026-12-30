@@ -44,7 +44,7 @@ export function Plan() {
       {week.allowance === null ? <Summary value="Add your weekly pay" label="to see what is free to spend" />
         : <Summary value={round(Math.abs(week.allowance))} bad={week.allowance < 0} label={week.allowance < 0 ? 'more in bills and savings than your pay each week' : 'free to spend each pay week'}
           more={week.setAside > 0 ? [{ value: round(p.weeklyPayCents ?? 0), label: 'pay' }, { value: round(week.setAside), label: 'set aside for bills, loan and savings' }] : []} />}
-      <div key={version} className="grid grid-cols-1 items-start gap-9 lg:grid-cols-2">
+      <div key={version} className="grid grid-cols-1 items-start gap-6 lg:grid-cols-2">
         <section><h2 className="mb-3 text-[17px] font-semibold">Pay</h2><Card className="space-y-4">
           <div className="grid grid-cols-2 gap-3"><Field label="Take-home each week"><MoneyInput value={p.weeklyPayCents} onValue={(weeklyPayCents) => setP((x) => ({ ...x, weeklyPayCents }))} /></Field><Field label="Payday"><Select value={p.payday} onChange={(e) => setP({ ...p, payday: Number(e.target.value) })}>{WEEKDAYS.map((d, i) => <option key={d} value={i}>{d}</option>)}</Select></Field></div>
           <Field label="Put toward savings each week"><MoneyInput value={p.weeklySavingsCents || null} onValue={(v) => setP((x) => ({ ...x, weeklySavingsCents: v ?? 0 }))} /></Field>
