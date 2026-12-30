@@ -50,14 +50,14 @@ function Line({ points, at, setAt, live, today }: { points: { date: string; valu
   }
   const say = `${dayName(points[shown]!.date, today)}: ${round(points[shown]!.value)}`
   return (
-    <div ref={ref} className={cn('min-h-0 flex-1 rounded-md', live && 'touch-pan-y')}
+    <div ref={ref} className={cn('min-h-0 flex-1', live && 'touch-pan-y')}
       {...(live ? { role: 'slider', tabIndex: 0, 'aria-label': 'Net worth by day', 'aria-valuemin': 0, 'aria-valuemax': last, 'aria-valuenow': shown, 'aria-valuetext': say, onKeyDown: key, onPointerMove: near, onPointerDown: near, onPointerLeave: () => setAt(null), onPointerCancel: () => setAt(null), onBlur: () => setAt(null) }
         : { role: 'img', 'aria-label': `Net worth from ${dayName(points[0]!.date, today)} to ${say}` })}>
       {width > 0 && height > 20 && (
         <svg width={width} height={height} aria-hidden className="block">
           {side && s.ticks.map((t) => <g key={t}><line x1={left} x2={right} y1={y(t)} y2={y(t)} stroke={t === 0 ? 'var(--ink-2)' : 'var(--line)'} /><text x={left - 8} y={y(t)} dy="0.32em" textAnchor="end" fontSize={12} fill="var(--ink-2)">{shortMoney(t, s.step)}</text></g>)}
           {dates && Array.from({ length: marks + 1 }, (_, n) => Math.round((n / marks) * last)).map((i, n) => <text key={i} x={x(i)} y={height - 5} textAnchor={n === 0 ? 'start' : n === marks ? 'end' : 'middle'} fontSize={12} fill="var(--ink-2)">{fmtDate(points[i]!.date, long ? { month: 'short', year: 'numeric' } : undefined)}</text>)}
-          <path d={points.map((p, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)} ${y(p.value).toFixed(1)}`).join('')} fill="none" stroke="var(--accent)" strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" />
+          <path d={points.map((p, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)} ${y(p.value).toFixed(1)}`).join('')} fill="none" stroke="var(--accent)" strokeWidth={2} strokeLinejoin="round" />
           {at !== null && <line x1={x(at)} x2={x(at)} y1={TOP} y2={bottom} stroke="var(--ink-2)" />}
           <circle cx={x(shown)} cy={y(points[shown]!.value)} r={4} fill="var(--accent)" stroke="var(--surface)" strokeWidth={2} />
         </svg>
