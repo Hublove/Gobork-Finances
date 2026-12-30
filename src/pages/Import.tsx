@@ -51,7 +51,8 @@ export function Import() {
   /** Tells the folder this file is finished with. If the server got there first, that's fine too. */
   const settle = async (id: string | undefined, added: number | null) => { if (id) { await call('POST', `/inbox/${id}/done`, { added }).catch(() => {}); await refresh() } }
   const update = async (i: number, patch: Partial<ImportOptions>) => { const next = await look({ ...files[i]!.options, ...patch }); setFiles((x) => x.map((f, j) => (j === i ? { ...next, inboxId: f.inboxId } : f))) }
-  const drop = async (i: number) => { await settle(files[i]!.inboxId, null); setFiles((x) => x.filter((_, j) => j !== i)) }
+  const drop = (i: number) => setFiles((x) => x.filter((_, j) => j !== i))
+  const never = async (i: number) => { await settle(files[i]!.inboxId, null); drop(i) }
   const save = async (i: number) => {
     setBusy(true)
     const { options, preview, inboxId } = files[i]!
@@ -110,7 +111,7 @@ export function Import() {
                 </div>
               </details>
             </>}
-            <div className="mt-5 flex gap-2">{p && <Button look="solid" disabled={busy || p.newRows === 0} onClick={() => void save(i)}>{p.newRows ? `Add ${p.newRows}` : 'Nothing new to add'}</Button>}<Button onClick={() => void drop(i)}>{p ? 'Skip this file' : 'Dismiss'}</Button></div>
+            <div className="mt-5 flex flex-wrap gap-2">{p && <Button look="solid" disabled={busy || p.newRows === 0} onClick={() => void save(i)}>{p.newRows ? `Add ${p.newRows}` : 'Nothing new to add'}</Button>}<Button onClick={() => drop(i)}>{f.inboxId ? 'Not now' : p ? 'Skip this file' : 'Dismiss'}</Button>{f.inboxId && <Button look="ghost" onClick={() => void never(i)}>Never import this</Button>}</div>
           </Card>
         )
       })}

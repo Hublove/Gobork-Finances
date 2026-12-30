@@ -22,12 +22,13 @@ type PageId = (typeof PAGES)[number]['id']
 const fromHash = (): PageId => PAGES.find((p) => p.id === location.hash.slice(1))?.id ?? 'dashboard'
 
 function Welcome() {
-  const { setMode } = useApp()
+  const { data, setMode } = useApp()
+  const waiting = data.inbox?.waiting.length ?? 0
   return (
     <div className="mx-auto max-w-2xl rounded-[28px] p-8 sm:p-12" style={{ background: 'var(--hero)', color: 'var(--hero-ink)' }}>
       <h1 className="text-[clamp(2.2rem,7vw,3.6rem)] font-semibold leading-[1.02] tracking-[-0.035em]" style={{ color: 'var(--mint)' }}>See where your money goes.</h1>
       <ol className="mt-7 space-y-3 text-lg font-medium"><li>1. Download a CSV from each bank.</li><li>2. Drop them in here.</li><li>3. Add your pay.</li></ol>
-      <div className="mt-8 flex flex-wrap gap-2"><a href="#import" className="inline-flex min-h-11 items-center rounded-full bg-(--mint) px-5 font-semibold text-[#0b2019]">Import my files</a><button type="button" className="min-h-11 rounded-full px-5 font-semibold hover:bg-white/10" onClick={() => setMode('sample')}>Look around with sample data</button></div>
+      <div className="mt-8 flex flex-wrap gap-2"><a href="#import" className="inline-flex min-h-11 items-center rounded-full bg-(--mint) px-5 font-semibold text-[#0b2019]">{waiting ? `Check ${waiting} waiting ${waiting === 1 ? 'file' : 'files'}` : 'Import my files'}</a><button type="button" className="min-h-11 rounded-full px-5 font-semibold hover:bg-white/10" onClick={() => setMode('sample')}>Look around with sample data</button></div>
     </div>
   )
 }
