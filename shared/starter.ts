@@ -1,5 +1,5 @@
 import { DEFAULT_QUERY } from './query.ts'
-import { COLS, MAX_ROWS, type Box, type Query, type View, type Widget } from './types.ts'
+import { COLS, MAX_ROWS, minSize, type Box, type GridSize, type Query, type View, type Widget } from './types.ts'
 
 const make = (id: string, view: View, title: string, wide: number[], medium: number[], narrow: number[], query: Partial<Query> = {}): Widget => {
   const box = ([x, y, w, h]: number[]): Box => ({ x: x!, y: y!, w: w!, h: h! })
@@ -22,9 +22,11 @@ export const starterWidgets = (): Widget[] => [
   make('worth', 'worth', '', [0, 7, 8, 3], [0, 11, 6, 3], [0, 15, 2, 2], { range: 'all' }),
 ]
 
-export function fitBox(b: Box, cols: number): Box {
+function fitBox(b: Box, view: View, grid: GridSize): Box {
+  const cols = COLS[grid]
+  const [minW, minH] = minSize(view, grid)
   const int = (n: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, Math.round(Number(n) || 0)))
-  const w = int(b.w, 1, cols)
-  return { w, h: int(b.h, 1, MAX_ROWS), x: int(b.x, 0, cols - w), y: int(b.y, 0, 10_000) }
+  const w = int(b.w, minW, cols)
+  return { w, h: int(b.h, minH, MAX_ROWS), x: int(b.x, 0, cols - w), y: int(b.y, 0, 10_000) }
 }
-export const fitWidget = (w: Widget): Widget => ({ ...w, wide: fitBox(w.wide, COLS.wide), medium: fitBox(w.medium, COLS.medium), narrow: fitBox(w.narrow, COLS.narrow) })
+export const fitWidget = (w: Widget): Widget => ({ ...w, wide: fitBox(w.wide, w.view, 'wide'), medium: fitBox(w.medium, w.view, 'medium'), narrow: fitBox(w.narrow, w.view, 'narrow') })

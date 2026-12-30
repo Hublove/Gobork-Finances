@@ -124,7 +124,7 @@ export function NumberView({ w }: { w: Widget }) {
     <div ref={ref} className="flex h-full flex-col justify-end">
       <p className="font-semibold leading-none tracking-[-0.035em]" style={{ fontSize: Math.max(24, Math.min((width / text.length) * 1.6, height * 0.5, 44)) }}>{text}</p>
       {diff !== null && height > 58 && (
-        <p className={cn('mt-1.5 line-clamp-2 text-[13px] leading-tight text-ink-2')}>
+        <p className={cn('mt-1.5 text-[13px] leading-tight text-ink-2', height > 76 ? 'line-clamp-2' : 'truncate')}>
           {diff === 0 ? 'Same as ' : `${show(w, Math.abs(diff))} ${diff > 0 ? 'more' : w.query.measure === 'count' ? 'fewer' : 'less'} than `}{BEFORE[w.query.range]}
         </p>
       )}

@@ -1,6 +1,6 @@
 import { Banknote, CalendarDays, ChartColumn, ChartNoAxesColumnDecreasing, Copy, Gauge, GraduationCap, Hash, List, RefreshCw, SquareSplitHorizontal, Trash2, TrendingUp } from 'lucide-react'
 import { useState } from 'react'
-import { COLS, GROUPS, MAX_ROWS, RANGES, isSpendCategory, type GridSize, type Query, type View, type Widget } from '../../shared/types.ts'
+import { COLS, GROUPS, MAX_ROWS, RANGES, isSpendCategory, minSize, type GridSize, type Query, type View, type Widget } from '../../shared/types.ts'
 import { useApp } from '../state.tsx'
 import { fromKind, KINDS, kindOf, titleOf } from '../widgets.ts'
 import { Button, Chips, cn, Field, hasMistake, Input, MoneyInput, Select, Sheet } from './ui.tsx'
@@ -28,11 +28,11 @@ export function AddSheet({ open, onClose, onPick }: { open: boolean; onClose: ()
   )
 }
 
-function Stepper({ label, value, max, onChange }: { label: string; value: number; max: number; onChange: (n: number) => void }) {
+function Stepper({ label, value, min, max, onChange }: { label: string; value: number; min: number; max: number; onChange: (n: number) => void }) {
   return (
     <div className="flex items-center gap-2" role="group" aria-label={label}>
       <span className="text-sm text-ink-2">{label}</span>
-      <Button size="sm" aria-label={`Less ${label}`} disabled={value <= 1} onClick={() => onChange(value - 1)}>−</Button>
+      <Button size="sm" aria-label={`Less ${label}`} disabled={value <= min} onClick={() => onChange(value - 1)}>−</Button>
       <span className="w-4 text-center font-semibold" aria-live="polite">{value}</span>
       <Button size="sm" aria-label={`More ${label}`} disabled={value >= max} onClick={() => onChange(value + 1)}>+</Button>
     </div>
@@ -49,6 +49,7 @@ export function ConfigSheet({ start, isNew, grid, onClose, onSave, onCopy, onRem
   const ask = (patch: Partial<Query>) => setW((x) => ({ ...x, title: x.title === start.title ? '' : x.title, query: { ...x.query, ...patch } }))
   const cols = COLS[grid]
   const box = w[grid]
+  const [minW, minH] = minSize(w.view, grid)
   const hero = w.view === 'left'
   return (
     <Sheet open onClose={onClose} edited={JSON.stringify(w) !== JSON.stringify(start)} title={isNew ? kind.name : 'Customize'} footer={<><Button look="solid" className="flex-1" onClick={(e) => { if (!hasMistake(e.currentTarget)) onSave(w) }}>{isNew ? 'Add to dashboard' : 'Save'}</Button><Button onClick={onClose}>Cancel</Button></>}>
@@ -60,9 +61,10 @@ export function ConfigSheet({ start, isNew, grid, onClose, onSave, onCopy, onRem
 
         <div><p className="mb-1.5 text-sm font-semibold">Size on {{ wide: 'desktop', medium: 'tablet', narrow: 'phone' }[grid]}</p>
           <div className="flex flex-wrap gap-5">
-            <Stepper label="wide" value={box.w} max={cols} onChange={(n) => setW({ ...w, [grid]: { ...box, w: n, x: Math.min(box.x, cols - n) } })} />
-            <Stepper label="tall" value={box.h} max={MAX_ROWS} onChange={(n) => setW({ ...w, [grid]: { ...box, h: n } })} />
+            <Stepper label="wide" value={box.w} min={minW} max={cols} onChange={(n) => setW({ ...w, [grid]: { ...box, w: n, x: Math.min(box.x, cols - n) } })} />
+            <Stepper label="tall" value={box.h} min={minH} max={MAX_ROWS} onChange={(n) => setW({ ...w, [grid]: { ...box, h: n } })} />
           </div>
+          <p className="mt-1.5 text-sm text-ink-2">Smallest is {minW} wide, {minH} tall.</p>
         </div>
 
         {asks('measure') && <Field label="Show"><Select value={q.measure} onChange={(e) => ask({ measure: e.target.value as Query['measure'], categories: [] })}><option value="spent">Money spent</option><option value="count">Number of purchases</option><option value="income">Money in</option><option value="net">Money in minus money out</option></Select></Field>}

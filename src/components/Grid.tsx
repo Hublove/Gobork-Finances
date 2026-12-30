@@ -2,7 +2,7 @@ import { Copy, GripVertical, Settings2, X } from 'lucide-react'
 import { useId, useMemo, useRef, useState, useSyncExternalStore, type KeyboardEvent } from 'react'
 import GridLayout, { useContainerWidth, verticalCompactor, type Layout } from 'react-grid-layout'
 import { moveElement } from 'react-grid-layout/core'
-import { COLS, MAX_ROWS, type Box, type Widget } from '../../shared/types.ts'
+import { COLS, MAX_ROWS, minSize, type Box, type Widget } from '../../shared/types.ts'
 import { useApp } from '../state.tsx'
 import { gridFor, titleOf } from '../widgets.ts'
 import { cn } from './ui.tsx'
@@ -23,7 +23,7 @@ export function Grid({ editing, onOpen, onPick, onConfigure, onCopy, onRemove }:
   const cols = COLS[grid]
   const cell = (width - GAP * (cols - 1)) / cols
   const rowHeight = Math.round(Math.min(168, Math.max(112, cell)))
-  const layout = useMemo<Layout>(() => data.widgets.map((w) => ({ i: w.id, ...w[grid], maxH: MAX_ROWS })), [data.widgets, grid])
+  const layout = useMemo<Layout>(() => data.widgets.map((w) => { const [minW, minH] = minSize(w.view, grid); return { i: w.id, ...w[grid], minW, minH, maxH: MAX_ROWS } }), [data.widgets, grid])
   const dragged = useRef(false)
   const [said, setSaid] = useState('')
   const help = useId()
@@ -53,8 +53,10 @@ export function Grid({ editing, onOpen, onPick, onConfigure, onCopy, onRemove }:
     const items = verticalCompactor.compact(layout, cols).map((l) => ({ ...l }))
     const item = items.find((l) => l.i === w.id)!
     if (e.shiftKey) {
-      item.w = Math.min(cols - item.x, Math.max(1, item.w + step[0]))
-      item.h = Math.min(MAX_ROWS, Math.max(1, item.h + step[1]))
+      const [minW, minH] = minSize(w.view, grid)
+      if (item.w + step[0] < minW || item.h + step[1] < minH) return setSaid(`${step[0] ? `${item.w} wide` : `${item.h} tall`} is as small as it goes.`)
+      item.w = Math.min(cols - item.x, item.w + step[0])
+      item.h = Math.min(MAX_ROWS, item.h + step[1])
       return saveAndSay(verticalCompactor.compact(moveElement(items, item, item.x, item.y, true, false, 'vertical', cols), cols), w.id)
     }
     // Moving down has to clear whatever sits below, or it would float straight back up.
@@ -98,7 +100,7 @@ export function Grid({ editing, onOpen, onPick, onConfigure, onCopy, onRemove }:
                   </div>
                 )}
                 {editing && w[grid].w === 1 && <p className={cn('mb-1 truncate text-xs font-semibold', !hero && 'text-ink-2')}>{title}</p>}
-                <div className={cn('min-h-0 flex-1 overflow-clip [overflow-clip-margin:6px]', editing && 'pointer-events-none')}><ViewBody w={w} act={editing ? undefined : { open: () => onOpen(w), pick: (label, txns) => onPick(w, label, txns) }} /></div>
+                <div className={cn('min-h-0 flex-1 overflow-clip [overflow-clip-margin:6px]', editing && 'pointer-events-none [&_h2]:hidden')}><ViewBody w={w} act={editing ? undefined : { open: () => onOpen(w), pick: (label, txns) => onPick(w, label, txns) }} /></div>
               </article>
             )
           })}
