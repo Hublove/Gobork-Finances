@@ -3,7 +3,7 @@ import { useEffect, useRef, useState, type DragEvent } from 'react'
 import { toast } from 'sonner'
 import { fmtDate } from '../../shared/dates.ts'
 import type { ImportOptions, ImportPreview } from '../../shared/types.ts'
-import { Button, Card, cn, Dot, Field, Input, PageTitle, Select, TagPill } from '../components/ui.tsx'
+import { Button, Card, cn, Field, Input, PageTitle, Select, TagPill } from '../components/ui.tsx'
 import { money, plural } from '../format.ts'
 import { useApp, type PendingFile as Pending } from '../state.tsx'
 
@@ -79,7 +79,7 @@ export function Import() {
       </div>
 
       {inbox?.problem && <p className="mt-4 flex gap-2 font-medium text-bad"><TriangleAlert size={20} className="shrink-0" />{inbox.problem}</p>}
-      {waiting.length > 0 && <Card className="mt-4"><h2 className="text-base font-semibold">Waiting in your folder</h2><ul className="mt-1 divide-y divide-line">{waiting.map((w) => (
+      {waiting.length > 0 && <Card className="mt-4"><h2 className="text-base font-semibold">Waiting in your folder</h2><ul className="mt-1 rules">{waiting.map((w) => (
         <li key={w.id} className="flex items-center gap-3 py-3"><div className="min-w-0 flex-1"><p className="truncate font-medium">{w.filename}</p><p className="text-[15px] text-ink-2">{w.reason}</p></div>{w.canReview && <Button look="solid" size="sm" disabled={busy} onClick={() => void review(w.id)}>Check it</Button>}</li>
       ))}</ul></Card>}
       {inbox && !inbox.problem && <p className="mt-3 text-[15px] text-ink-2">Files saved to your bank file folder come in by themselves.{inbox.last && ` Last one: ${inbox.last.filename}, ${inbox.last.added === null ? 'skipped' : `${inbox.last.added} added`}.`}</p>}
@@ -94,7 +94,7 @@ export function Import() {
               <div className="my-4 grid grid-cols-2 gap-3 sm:grid-cols-4">{[['New', String(p.newRows)], ['Already here', String(p.duplicates)], ['Money out', money(p.outCents)], ['Money in', money(p.inCents)]].map(([k, v]) => <div key={k} className="rounded-control bg-sunken p-3"><p className="text-sm text-ink-2">{k}</p><p className="text-base font-semibold">{v}</p></div>)}</div>
               {p.warnings.map((w) => <p key={w} className="mb-2 flex gap-2 rounded-control p-3 text-[15px] font-medium text-flag-ink bg-flag"><TriangleAlert size={19} className="shrink-0" />{w}</p>)}
               <p className="mb-1 text-sm font-semibold">Does this look right?</p>
-              <ul className="divide-y divide-line">{p.sample.map((r, j) => <li key={j} className="flex items-center gap-3 py-2 text-[15px]"><span className="w-14 shrink-0 text-ink-2">{fmtDate(r.date)}</span><span className="min-w-0 flex-1 truncate font-medium">{r.merchant}</span><span className="hidden items-center gap-2 text-sm text-ink-2 sm:flex"><Dot color={category(r.category)?.color} />{category(r.category)?.name}{r.tags.map((t) => <TagPill key={t}>{tag(t)?.name}</TagPill>)}</span><span className={cn('w-24 text-right font-semibold', r.amountCents > 0 && 'text-good')}>{r.amountCents > 0 ? '+' : '−'}{money(Math.abs(r.amountCents))}</span></li>)}</ul>
+              <ul className="rules">{p.sample.map((r, j) => <li key={j} className="flex items-center gap-3 py-2 text-[15px]"><span className="w-14 shrink-0 text-ink-2">{fmtDate(r.date)}</span><span className="min-w-0 flex-1 truncate font-medium">{r.merchant}</span><span className="hidden items-center gap-2 text-sm text-ink-2 sm:flex">{category(r.category)?.name}{r.tags.map((t) => <TagPill key={t} auto>{tag(t)?.name}</TagPill>)}</span><span className={cn('w-24 text-right font-semibold', r.amountCents > 0 && 'text-good')}>{r.amountCents > 0 ? '+' : '−'}{money(Math.abs(r.amountCents))}</span></li>)}</ul>
               {p.skipped.length > 0 && <details className="mt-3 text-[15px]"><summary className="font-semibold text-accent">{plural(p.skipped.length, 'line')} left out</summary><ul className="mt-1 text-ink-2">{p.skipped.slice(0, 50).map((s) => <li key={s.line}>Line {s.line}: {s.reason}.</li>)}</ul></details>}
               <details className="mt-3"><summary className="text-[15px] font-semibold text-accent">Something looks wrong</summary>
                 <div className="mt-3 grid gap-4 sm:grid-cols-2">
@@ -116,7 +116,7 @@ export function Import() {
 
       <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-2">
         <section><h2 className="mb-3 text-[17px] font-semibold">Where to get the files</h2><Card className="space-y-4">{HOW.map((h) => <div key={h.bank}><h3 className="font-semibold">{h.bank}</h3><p className="text-[15px] text-ink-2">{h.steps}</p></div>)}</Card></section>
-        {data.imports.length > 0 && <section><h2 className="mb-3 text-[17px] font-semibold">Past imports</h2><Card className="py-2"><ul className="divide-y divide-line">{data.imports.map((r) => (
+        {data.imports.length > 0 && <section><h2 className="mb-3 text-[17px] font-semibold">Past imports</h2><Card className="py-2"><ul className="rules">{data.imports.map((r) => (
           <li key={r.id} className="py-3">
             <div className="flex items-center gap-3"><div className="min-w-0 flex-1"><p className="truncate font-medium">{data.accounts.find((a) => a.id === r.accountId)?.name}</p><p className="truncate text-sm text-ink-2">{fmtDate(r.createdAt.slice(0, 10))}, {plural(r.rows, 'transaction')}, {r.filename}</p></div><Button look="ghost" size="icon" aria-label={`Remove import ${r.filename}`} onClick={() => setUndoId(r.id)}><Trash2 size={17} /></Button></div>
             {undoId === r.id && <div className="mt-2 rounded-control bg-sunken p-3"><p className="font-medium">Remove these {plural(r.rows, 'transaction')}? Tags and changes you made on them go too.</p><div className="mt-2 flex gap-2"><Button size="sm" look="bad" onClick={async () => { await change('DELETE', `/imports/${r.id}`); setUndoId(null) }}>Remove</Button><Button size="sm" onClick={() => setUndoId(null)}>Keep them</Button></div></div>}

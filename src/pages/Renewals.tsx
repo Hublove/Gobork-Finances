@@ -1,10 +1,10 @@
 import { Check } from 'lucide-react'
 import { useRef } from 'react'
-import { fmtDate } from '../../shared/dates.ts'
+import { daysBetween, fmtDate } from '../../shared/dates.ts'
 import { activeRenewals, renewalAlerts, subscriptions } from '../../shared/renewals.ts'
 import type { Renewal } from '../../shared/types.ts'
-import { Button, Card, cn, PageTitle, Summary } from '../components/ui.tsx'
-import { Flag, when } from '../components/views.tsx'
+import { Button, Card, cn, Flag, PageTitle, Summary } from '../components/ui.tsx'
+import { when } from '../components/views.tsx'
 import { money, plural, round } from '../format.ts'
 import { useApp } from '../state.tsx'
 
@@ -25,8 +25,8 @@ function Row({ r, soon }: { r: Renewal; soon?: boolean }) {
   return (
     <div ref={card} data-renewal={r.key} tabIndex={-1} role="group" aria-label={r.name} className={cn('flex flex-col gap-4 bg-surface p-5 shadow-[0_0_0_1px_var(--line)]', soon && 'border-t-2 border-t-accent pt-[18px]')}>
       <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0"><h3 className="flex flex-wrap items-center gap-2 text-base font-semibold leading-tight">{r.name}{r.chargedAfterCancel && <Flag>Charged after cancelling</Flag>}{r.wasCents !== null && <Flag>Was {money(r.wasCents)}</Flag>}{r.isNew && <Flag>New</Flag>}</h3>
-          <p className="mt-1 text-[15px] text-ink-2">{r.status === 'cancelled' ? `Last charged ${fmtDate(r.lastDate)}` : r.ended ? `No charge since ${fmtDate(r.lastDate)}` : `Renews ${when(r.nextDate, today)}`}</p></div>
+        <div className="min-w-0"><h3 className="flex flex-wrap items-center gap-2 text-base font-semibold leading-tight">{r.name}{r.chargedAfterCancel && <Flag tone="stop">Charged after cancelling</Flag>}{r.wasCents !== null && <Flag tone="caution">Was {money(r.wasCents)}</Flag>}{r.isNew && <Flag>New</Flag>}</h3>
+          <p className="mt-1 text-[15px] text-ink-2">{r.status === 'cancelled' ? `Last charged ${fmtDate(r.lastDate)}` : r.ended ? `No charge since ${fmtDate(r.lastDate)}` : daysBetween(today, r.nextDate) <= 3 ? <Flag tone="caution">Renews {when(r.nextDate, today)}</Flag> : `Renews ${when(r.nextDate, today)}`}</p></div>
         <p className="shrink-0 text-right"><span className="block text-[17px] font-semibold tracking-tight">{money(r.amountCents)}</span><span className="text-sm text-ink-2">{EVERY[r.cadence]}</span></p>
       </div>
       <dl className="grid grid-cols-2 gap-3">
@@ -54,8 +54,8 @@ function Bills({ rows }: { rows: Renewal[] }) {
     <section className="mb-6">
       <h2 className="text-[17px] font-semibold">Bills you already plan for</h2>
       <p className="text-[15px] text-ink-2">From <a href="#plan" className="font-semibold text-accent underline underline-offset-4">Plan</a>, and loan payments. Not counted above.</p>
-      <Card className="mt-3 py-2"><ul className="divide-y divide-line">{rows.map((r) => (
-        <li key={r.key} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-3"><div className="min-w-0 flex-1"><p className="flex flex-wrap items-center gap-2 font-medium">{r.name}{r.wasCents !== null && <Flag>Was {money(r.wasCents)}</Flag>}</p><p className="text-sm text-ink-2">Next {when(r.nextDate, today)}, {EVERY[r.cadence]}. {money(r.totalCents)} since {fmtDate(r.since, { month: 'short', year: 'numeric' })}.</p></div><p className="font-semibold">{money(r.amountCents)}</p><Button size="sm" look="ghost" aria-label={`Hide ${r.name}`} onClick={() => void markRenewal(r, 'ignored')}>Hide</Button></li>
+      <Card className="mt-3 py-2"><ul className="rules">{rows.map((r) => (
+        <li key={r.key} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-3"><div className="min-w-0 flex-1"><p className="flex flex-wrap items-center gap-2 font-medium">{r.name}{r.wasCents !== null && <Flag tone="caution">Was {money(r.wasCents)}</Flag>}</p><p className="text-sm text-ink-2">Next {when(r.nextDate, today)}, {EVERY[r.cadence]}. {money(r.totalCents)} since {fmtDate(r.since, { month: 'short', year: 'numeric' })}.</p></div><p className="font-semibold">{money(r.amountCents)}</p><Button size="sm" look="ghost" aria-label={`Hide ${r.name}`} onClick={() => void markRenewal(r, 'ignored')}>Hide</Button></li>
       ))}</ul></Card>
     </section>
   )

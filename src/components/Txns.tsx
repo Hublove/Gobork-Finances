@@ -6,16 +6,15 @@ import { matches } from '../../shared/rules.ts'
 import { isSpendCategory, type Change, type Rule, type Tag, type Txn } from '../../shared/types.ts'
 import { money, plural } from '../format.ts'
 import { useApp } from '../state.tsx'
-import { Button, Chips, cn, Dot, Field, hasMistake, Input, MoneyInput, Select, Sheet, TagPill } from './ui.tsx'
+import { Button, Chips, cn, Field, Flag, hasMistake, Input, MoneyInput, Select, Sheet, TagPill } from './ui.tsx'
 
 export function TxnRow({ t, onClick }: { t: Txn; onClick: () => void }) {
   const { category, tag, data } = useApp()
   return (
     <button type="button" onClick={onClick} className="flex min-h-14 w-full items-center gap-3 rounded-control px-3 py-2 text-left hover:bg-sunken">
-      <Dot color={category(t.category)?.color} />
       <span className="min-w-0 flex-1">
         <span className="flex items-center gap-2"><span className="truncate font-medium">{t.merchant}</span>{t.locked && <Hand size={14} className="shrink-0 text-ink-2" aria-label="Changed by hand" />}</span>
-        <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-ink-2">{category(t.category)?.name}<span className="max-sm:hidden">{data.accounts.find((a) => a.id === t.accountId)?.name}</span>{t.tags.map((x) => <TagPill key={x.id}>{tag(x.id)?.name}</TagPill>)}</span>
+        <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-ink-2">{t.category === 'other' ? <Flag tone="ask">Not sorted yet</Flag> : category(t.category)?.name}<span className="max-sm:hidden">{data.accounts.find((a) => a.id === t.accountId)?.name}</span>{t.tags.map((x) => <TagPill key={x.id} auto={x.source === 'rule'}>{tag(x.id)?.name}</TagPill>)}</span>
       </span>
       <span className={cn('font-semibold', t.category === 'transfer' ? 'text-ink-2' : t.amountCents > 0 && 'text-good')}>{t.amountCents > 0 ? '+' : ''}{money(Math.abs(t.amountCents))}</span>
     </button>
@@ -33,7 +32,7 @@ export function TxnList({ txns, limit = 60 }: { txns: Txn[]; limit?: number }) {
       {txns.slice(0, shown).map((t) => {
         const head = t.date !== last
         last = t.date
-        return <div key={t.id}>{head && <p className="px-3 pb-1 pt-4 text-sm font-semibold text-ink-2">{fmtDate(t.date, { weekday: 'long', month: 'short', day: 'numeric', year: 'numeric' })}</p>}<TxnRow t={t} onClick={() => setOpenId(t.id)} /></div>
+        return <div key={t.id}>{head && <p className="px-3 pb-1 pt-4 text-sm font-semibold text-ink-2">{fmtDate(t.date, { weekday: 'long', month: 'short', day: 'numeric', year: 'numeric' })}</p>}<div className={cn(!head && 'rules')}>{!head && <span />}<TxnRow t={t} onClick={() => setOpenId(t.id)} /></div></div>
       })}
       {txns.length > shown && <Button className="mt-4 w-full" onClick={() => setShown(shown + 100)}>Show more ({txns.length - shown} left)</Button>}
       {open && <TxnSheet key={open.id} t={open} onClose={() => setOpenId(null)} />}

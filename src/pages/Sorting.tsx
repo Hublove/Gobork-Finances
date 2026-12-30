@@ -17,7 +17,7 @@ function useDecide() {
 function Look({ category, tags }: { category: string; tags: number[] }) {
   const app = useApp()
   const c = app.category(category)
-  return <span className="flex flex-wrap items-center gap-2"><span className="inline-flex items-center gap-1.5 font-medium"><Dot color={c?.color} />{c?.name}</span>{tags.map((t) => <TagPill key={t}>{app.tag(t)?.name}</TagPill>)}</span>
+  return <span className="flex flex-wrap items-center gap-2"><span className="inline-flex items-center gap-1.5 font-medium">{c?.name}</span>{tags.map((t) => <TagPill key={t}>{app.tag(t)?.name}</TagPill>)}</span>
 }
 const after = (t: Txn, s: Suggestion) => ({ category: s.category?.id ?? t.category, tags: s.add.length ? [...t.tags.filter((x) => x.source === 'rule' && !s.drop.includes(x.id)).map((x) => x.id), ...s.add.map((x) => x.id)] : t.tags.map((x) => x.id).filter((x) => !s.drop.includes(x)) })
 
@@ -55,7 +55,7 @@ function CheckThese() {
               <h3 className="text-base font-semibold">{t.merchant} <span className="font-normal text-ink-2">{items.length > 1 ? `${items.length} similar` : `${money(Math.abs(t.amountCents))}, ${fmtDate(t.date)}`}</span></h3>
               <dl className="my-4 grid grid-cols-[4rem_1fr] items-center gap-y-2 text-[15px]"><dt className="text-ink-2">Yours</dt><dd><Look category={t.category} tags={t.tags.map((x) => x.id)} /></dd><dt className="text-ink-2">New</dt><dd><Look {...next} /></dd></dl>
               <Choices ids={items.map((i) => i.t.id)} both={s.add.length > 0} />
-              {items.length > 1 && <details className="mt-3"><summary className="text-sm font-semibold text-accent">Decide one by one</summary><ul className="mt-2 divide-y divide-line">{items.map((i) => <li key={i.t.id} className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm"><span>{fmtDate(i.t.date)}, {money(Math.abs(i.t.amountCents))}</span><Choices small ids={[i.t.id]} both={i.s.add.length > 0} /></li>)}</ul></details>}
+              {items.length > 1 && <details className="mt-3"><summary className="text-sm font-semibold text-accent">Decide one by one</summary><ul className="mt-2 rules">{items.map((i) => <li key={i.t.id} className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm"><span>{fmtDate(i.t.date)}, {money(Math.abs(i.t.amountCents))}</span><Choices small ids={[i.t.id]} both={i.s.add.length > 0} /></li>)}</ul></details>}
             </Card>
           )
         })}
@@ -76,7 +76,7 @@ function CategorySheet({ start, onClose }: { start: Category; onClose: () => voi
       <div className="space-y-6">
         <Field label="Name"><Input value={c.name} maxLength={40} onChange={(e) => setC({ ...c, name: e.target.value })} /></Field>
         {isSpendCategory(c.id) && <div className="grid grid-cols-2 gap-3"><Field label="Budget" hint="Leave empty for none"><MoneyInput value={c.budgetCents} onValue={(budgetCents) => setC((x) => ({ ...x, budgetCents }))} /></Field><Field label="Each"><Select value={c.budgetPeriod} onChange={(e) => setC({ ...c, budgetPeriod: e.target.value as Category['budgetPeriod'] })}><option value="week">Pay week</option><option value="month">Month</option></Select></Field></div>}
-        {isSpendCategory(c.id) && <div><p className="mb-2 text-sm font-semibold">Colour</p><div className="flex flex-wrap gap-2">{[1, 2, 3, 4, 5, 6, 7, 8, null].map((n) => <button key={n ?? 0} type="button" aria-label={n ? `Colour ${n}` : 'Grey'} aria-pressed={c.color === n} onClick={() => setC({ ...c, color: n })} className={cn('size-10 rounded-control pointer-coarse:size-11', c.color === n && 'ring-2 ring-ink ring-offset-2 ring-offset-page')} style={{ background: colorVar(n) }} />)}</div></div>}
+        {isSpendCategory(c.id) && <div><p className="mb-2 text-sm font-semibold">Shade in charts</p><div className="flex flex-wrap gap-2">{[1, 2, 3, 4, 5, 6, 7, 8, null].map((n) => <button key={n ?? 0} type="button" aria-label={n ? `Shade ${n}` : 'Light slate'} aria-pressed={c.color === n} onClick={() => setC({ ...c, color: n })} className={cn('size-10 rounded-control pointer-coarse:size-11', c.color === n && 'ring-2 ring-ink ring-offset-2 ring-offset-page')} style={{ background: colorVar(n) }} />)}</div></div>}
         {exists && !fixed && (sure
           ? <div className="rounded-card border border-line bg-surface p-4"><p className="font-medium">Delete {start.name}? {used > 0 && `${plural(used, 'purchase')} will be sorted again without it.`}</p><div className="mt-3 flex gap-2"><Button size="sm" look="bad" onClick={async () => { if (await change('DELETE', `/categories/${c.id}`)) onClose() }}>Delete it</Button><Button size="sm" onClick={() => setSure(false)}>Keep it</Button></div></div>
           : <Button look="bad" onClick={() => setSure(true)}><Trash2 size={17} />Delete category</Button>)}
@@ -91,7 +91,7 @@ function RuleLine({ r, onEdit }: { r: Rule; onEdit: () => void }) {
   return (
     <li className={cn('flex items-center gap-3 py-3', !r.enabled && 'opacity-60')}>
       <label className="-my-1 -ml-2 grid size-10 shrink-0 place-items-center pointer-coarse:size-11"><input type="checkbox" className="size-5 accent-(--accent)" checked={r.enabled} aria-label={`Rule for ${r.text || extra} is on`} onChange={() => void saveRule({ ...r, enabled: !r.enabled })} /></label>
-      <div className="min-w-0 flex-1"><p className="truncate font-medium">{r.text || 'Any place'}{extra && <span className="font-normal text-ink-2">, {extra}</span>}</p><p className="mt-1 flex flex-wrap items-center gap-2 text-sm">{r.category && <span className="inline-flex items-center gap-1.5"><Dot color={category(r.category)?.color} />{category(r.category)?.name}</span>}{r.tags.map((t) => <TagPill key={t}>{tag(t)?.name}</TagPill>)}</p></div>
+      <div className="min-w-0 flex-1"><p className="truncate font-medium">{r.text || 'Any place'}{extra && <span className="font-normal text-ink-2">, {extra}</span>}</p><p className="mt-1 flex flex-wrap items-center gap-2 text-sm">{r.category && <span className="inline-flex items-center gap-1.5">{category(r.category)?.name}</span>}{r.tags.map((t) => <TagPill key={t} auto>{tag(t)?.name}</TagPill>)}</p></div>
       <Button look="ghost" size="icon" aria-label={`Edit rule for ${r.text || extra}`} onClick={onEdit}><Pencil size={17} /></Button>
       <Button look="ghost" size="icon" aria-label={`Delete rule for ${r.text || extra}`} onClick={() => void deleteRule(r.id)}><Trash2 size={17} /></Button>
     </li>
@@ -112,14 +112,14 @@ export function Sorting() {
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
         <section>
           <div className="mb-3 flex items-center justify-between"><h2 className="text-[17px] font-semibold">Budget categories</h2><Button size="sm" onClick={() => setCat({ id: `c-${Date.now().toString(36)}`, name: '', color: null, budgetCents: null, budgetPeriod: 'week' })}><Plus size={16} />Add</Button></div>
-          <Card className="p-2">{data.categories.map((c) => (
+          <Card className="rules p-2">{data.categories.map((c) => (
             <button key={c.id} type="button" onClick={() => setCat(c)} className="flex min-h-12 w-full items-center gap-3 rounded-control px-3 text-left hover:bg-sunken"><Dot color={c.color} /><span className="flex-1 font-medium">{c.name}</span><span className="text-[15px] text-ink-2">{!isSpendCategory(c.id) ? 'Not spending' : c.budgetCents ? <><b className="font-semibold text-ink">{money(c.budgetCents)}</b> a {c.budgetPeriod === 'week' ? 'pay week' : 'month'}</> : 'No budget'}</span></button>
           ))}</Card>
         </section>
         <div className="space-y-6">
           <section>
             <div className="mb-3 flex items-center justify-between"><h2 className="text-[17px] font-semibold">Rules</h2><Button size="sm" onClick={() => setRule(blankRule())}><Plus size={16} />Add</Button></div>
-            <Card className="py-2">{data.rules.length ? <ul className="divide-y divide-line">{data.rules.map((r) => <RuleLine key={r.id} r={r} onEdit={() => setRule(r)} />)}</ul> : <p className="py-4 text-ink-2">No rules yet. Tag a purchase and the app will offer to make one.</p>}</Card>
+            <Card className="py-2">{data.rules.length ? <ul className="rules">{data.rules.map((r) => <RuleLine key={r.id} r={r} onEdit={() => setRule(r)} />)}</ul> : <p className="py-4 text-ink-2">No rules yet. Tag a purchase and the app will offer to make one.</p>}</Card>
             {data.rules.length > 1 && <p className="mt-2 text-sm text-ink-2">If two rules set a category, the one higher up wins. Tags from every matching rule are added.</p>}
           </section>
           <section>
