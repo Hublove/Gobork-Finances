@@ -81,7 +81,7 @@ export class Inbox {
     const order = p.dateOrder && p.accountId !== null ? this.store.knownDateOrder(p.accountId) : null
     if (p.warnings.length && order) p = this.store.preview((options = { ...o, dateOrder: order }))
     if (p.accountId === null) return 'First file from this account, so check it once. After that they import by themselves.'
-    if (this.store.hasTwin(p.accountId)) return 'You have more than one account like this, and the file does not say which it is for.'
+    if (this.store.hasTwin(p.accountId, p.kindSure)) return 'You have more than one account like this, and the file does not say which it is for.'
     if (p.warnings.length) return p.warnings[0]!
     if (p.skipped.some((s) => /couldn't be read/.test(s.reason))) return 'Some lines could not be read.'
     // Overlapping dates with nothing in common usually means a second account at the same bank.

@@ -35,14 +35,14 @@ export function WorthForm() {
         {data.accounts.map((a) => {
           const typed = worth.balances.find((b) => b.key === a.key)
           const before = opened.balances.find((b) => b.key === a.key)
-          const sign = a.kind === 'credit' ? -1 : 1
+          const sign = a.balanceSign
           const save = (cents: number | null, asOf: string) => set((x) => ({ ...x, balances: [...x.balances.filter((b) => b.key !== a.key), ...(cents === null ? [] : [{ key: a.key, cents, asOf }])] }))
           const current = now.parts.find((p) => p.key === `account:${a.key}`)
           return (
             <div key={a.key} role="group" aria-label={a.name}>
               <h3 className="mb-2 font-semibold">{a.name}</h3>
               <div className="grid max-w-xl grid-cols-2 gap-3">
-                <Field label={a.kind === 'credit' ? 'You owe' : 'Balance'}><NumberInput prefix="$" format={fromCents} parse={toBalance} wrong="Not saved. Use numbers only, like 900 or 12.50." value={typed ? typed.cents * sign || 0 : null} onValue={(n) => save(n === null ? null : n * sign || 0, typed?.asOf ?? today)} /></Field>
+                <Field label={a.balanceLabel}><NumberInput prefix="$" format={fromCents} parse={toBalance} wrong="Not saved. Use numbers only, like 900 or 12.50." value={typed ? typed.cents * sign || 0 : null} onValue={(n) => save(n === null ? null : n * sign || 0, typed?.asOf ?? today)} /></Field>
                 <Field label="Balance as of"><Input type="date" max={today} disabled={!typed} value={typed?.asOf ?? today} onChange={(e) => { if (typed && isDate(e.target.value)) save(typed.cents, e.target.value) }} /></Field>
               </div>
               {typed && before && typed.cents !== before.cents && typed.asOf !== today && <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-2 text-[15px]"><p>Is this the balance today?</p><Button size="sm" onClick={() => save(typed.cents, today)}>Yes, use today's date</Button></div>}

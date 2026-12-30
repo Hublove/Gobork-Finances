@@ -1,10 +1,15 @@
+import { mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { createApp } from '../server/app.ts'
 import { guessCategory, merchantName } from '../server/categorize.ts'
 import { parseBankCsv, parseCents, parseDate } from '../server/parse.ts'
 import { sampleFiles, sampleStore } from '../server/sample.ts'
 import { Store } from '../server/store.ts'
+import { draftAccount, type AccountKind } from '../shared/accounts.ts'
 import { starterWidgets } from '../shared/starter.ts'
+import { EMPTY_PLAN } from '../shared/types.ts'
 
 const amex = 'Date,Date Processed,Description,Amount\n12/24/2026,12/26/2026,TIM HORTONS #22 TORONTO,4.50\n12/24/2026,12/26/2026,TIM HORTONS #22 TORONTO,4.50\n12/26/2026,12/26/2026,PAYMENT RECEIVED - THANK YOU,-200.00'
 const cibc = '2026-12-24,"Internet Banking INTERNET BILL PAY 0001 AMEX CARDS",200.00,\n2026-12-24,"Electronic Funds Transfer PAY NORTHWIND",,500.00'
@@ -24,7 +29,7 @@ describe('reading files', () => {
   })
   it('reads AMEX, where charges are positive', () => {
     const f = parseBankCsv(amex)
-    expect([f.bank, f.kind]).toEqual(['amex', 'credit'])
+    expect([f.account.bank, f.account.kind]).toEqual(['amex', 'credit'])
     expect(f.rows.map((r) => r.amountCents)).toEqual([-450, -450, 20000])
   })
   it('finds the header under a preamble', () => {
@@ -33,14 +38,14 @@ describe('reading files', () => {
   it('reads CIBC without a header, and keeps only four card digits', () => {
     expect(parseBankCsv(cibc).rows.map((r) => r.amountCents)).toEqual([-20000, 50000])
     const card = parseBankCsv('2026-12-24,"ESSO TORONTO, ON",40.00,,4500********1234')
-    expect(card.accountKey).toBe('cibc:credit:1234')
+    expect(card.account.key).toBe('cibc:credit:1234')
     expect(card.rows[0]!.amountCents).toBe(-4000)
   })
   it('reads both Wealthsimple shapes', () => {
     const cheq = parseBankCsv('date,transaction_type,status,payee,amount,currency\n2026-12-24,Spend,completed,Esso,-20.00,CAD\n2026-12-24,Spend,pending,Esso,-9.00,CAD\n2026-12-24,Spend,completed,Shop,-9.00,USD')
-    expect([cheq.bank, cheq.kind, cheq.rows.length, cheq.skipped.length]).toEqual(['wealthsimple', 'chequing', 1, 2])
+    expect([cheq.account.bank, cheq.account.kind, cheq.rows.length, cheq.skipped.length]).toEqual(['wealthsimple', 'debit', 1, 2])
     const card = parseBankCsv('transaction_date,post_date,type,details,amount,currency\n2026-12-24,2026-12-25,Purchase,Esso,20.00,CAD\n2026-12-25,2026-12-25,Payment,From chequing,50.00,CAD')
-    expect([card.kind, ...card.rows.map((r) => r.amountCents)]).toEqual(['credit', -2000, 5000])
+    expect([card.account.kind, ...card.rows.map((r) => r.amountCents)]).toEqual(['credit', -2000, 5000])
   })
   it('says when dates are ambiguous, and refuses files it cannot read', () => {
     expect(parseBankCsv('Date,Description,Amount\n03/04/2026,X,1.00').warnings).toHaveLength(1)
@@ -57,7 +62,7 @@ describe('sorting', () => {
     expect(merchantName('Internet Banking E-TRANSFER 011226774410 SAMPLE LANDLORD')).toBe('Sample Landlord')
     expect(merchantName('ESSO TORONTO, ON')).toBe('Esso')
     expect(merchantName('SPOTIFY P2C81')).toBe('Spotify')
-    const g = (description: string, amountCents: number, kind: 'credit' | 'chequing') => guessCategory({ description, amountCents, kind, merchant: merchantName(description) })
+    const g = (description: string, amountCents: number, kind: AccountKind) => guessCategory({ description, amountCents, account: draftAccount('cibc', kind), merchant: merchantName(description) })
     expect(g('UBER *EATS TORONTO', -2000, 'credit')).toBe('eating-out')
     expect(g('UBER *TRIP', -2000, 'credit')).toBe('transport')
     expect(g('AMAZON.CA REFUND', 2000, 'credit')).toBe('shopping')
@@ -215,9 +220,45 @@ describe('store', () => {
     expect(cat(s, 'TIM HORTONS')).toBe('other')
     expect(s.deleteCategory('transfer')).toBe(false)
   })
+  it('knows a CIBC card by its number, even after its type was corrected', () => {
+    const s = new Store(':memory:')
+    const row = (day: string) => `2026-12-${day},ESSO,40.00,,4500********1234`
+    expect(s.preview({ text: row('01'), filename: 'c.csv' })).toMatchObject({ kind: 'credit', accountName: 'CIBC credit 1234' })
+    s.import({ text: row('01'), filename: 'c.csv', kind: 'debit' })
+    expect(s.preview({ text: row('02'), filename: 'c.csv' })).toMatchObject({ kind: 'debit', accountId: s.accounts()[0]!.id })
+  })
+  it('reads a file the way the account someone picked works', () => {
+    const s = new Store(':memory:')
+    s.import({ text: 'date,transaction_type,payee,amount,currency\n2026-12-01,Transfer,Me,5.00,CAD', filename: 'w.csv', bank: 'cibc', kind: 'debit' })
+    // On its own this looks like AMEX, where a positive amount is a purchase.
+    const text = 'Date,Description,Amount\n12/20/2026,Pay,900.00'
+    expect(s.preview({ text, filename: 'x.csv' })).toMatchObject({ kind: 'credit', outCents: 90000 })
+    expect(s.preview({ text, filename: 'x.csv', accountId: s.accounts()[0]!.id })).toMatchObject({ kind: 'debit', inCents: 90000 })
+  })
+  it('carries accounts, typed balances and date orders over from the older version', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'finances-'))
+    try {
+      const path = join(dir, 'f.db')
+      const old = new Store(path)
+      old.import({ text: cibc, filename: 'c.csv' })
+      old.import({ text: amex, filename: 'a.csv' })
+      old.savePlan({ ...EMPTY_PLAN, worth: { ...EMPTY_PLAN.worth, balances: [{ key: 'cibc:chequing', cents: 5000, asOf: '2026-12-24' }] } })
+      old.db.exec(`UPDATE accounts SET kind = 'chequing', key = 'cibc:chequing', name = 'CIBC chequing' WHERE bank = 'cibc';
+        INSERT INTO settings VALUES ('dateOrders', '{"cibc:chequing":"dmy","amex:credit":"mdy"}') ON CONFLICT (key) DO UPDATE SET value = excluded.value; PRAGMA user_version = 1`)
+      const before = old.transactions()
+      old.db.close()
+      const s = new Store(path)
+      expect(s.accounts().map((a) => [a.key, a.kind, a.name])).toEqual([['cibc:debit', 'debit', 'CIBC chequing'], ['amex:credit', 'credit', 'AMEX']])
+      expect(s.plan().worth.balances[0]!.key).toBe('cibc:debit')
+      expect(s.accounts().map((a) => s.knownDateOrder(a.id))).toEqual(['dmy', 'mdy'])
+      expect(s.transactions()).toEqual(before)
+      expect(s.import({ text: cibc, filename: 'c.csv' })).toMatchObject({ added: 0, duplicates: 2 })
+      s.db.close()
+    } finally { rmSync(dir, { recursive: true }) }
+  })
   it('makes a full sample', () => {
     const s = sampleStore('2026-12-29')
-    expect(s.accounts().map((a) => [a.bank, a.kind])).toEqual([['amex', 'credit'], ['cibc', 'chequing'], ['wealthsimple', 'chequing']])
+    expect(s.accounts().map((a) => [a.bank, a.kind])).toEqual([['amex', 'credit'], ['cibc', 'debit'], ['cibc', 'credit'], ['wealthsimple', 'debit']])
     for (const f of sampleFiles('2026-12-29')) expect(s.preview(f)).toMatchObject({ newRows: 0, skipped: [] })
     expect(s.transactions().filter((t) => t.amountCents === 20000 || t.amountCents === -20000).every((t) => t.category === 'transfer')).toBe(true)
   })

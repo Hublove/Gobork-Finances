@@ -1,14 +1,15 @@
 import Papa from 'papaparse'
 import { isDate } from '../shared/dates.ts'
-import type { AccountKind, Bank, DateOrder } from '../shared/types.ts'
+import { draftAccount, type Account, type AccountKind } from '../shared/accounts.ts'
+import type { Bank } from '../shared/banks.ts'
+import type { DateOrder } from '../shared/types.ts'
 
 export interface ParsedRow { date: string; description: string; amountCents: number }
 export interface ParsedFile {
-  bank: Bank
-  kind: AccountKind
-  /** Identifies the account across exports, for example cibc:credit:1234. */
-  accountKey: string
-  last4: string | null
+  /** The account it looks like it's from. Not a saved one. */
+  account: Account
+  /** False when nothing in the file settles debit or credit. */
+  kindSure: boolean
   dateOrder: DateOrder | null
   rows: ParsedRow[]
   skipped: { line: number; reason: string }[]
@@ -78,6 +79,31 @@ function mapHeader(row: string[]): Partial<Record<Column, number>> | null {
   return map.date !== undefined && money && (map.description !== undefined || map.type !== undefined) ? map : null
 }
 
+/** What there is to go on when working out where a file came from. */
+interface Clues { file: string; headerless: boolean; typed: boolean; last4: string | null; types: string[]; moneyIn: string[] }
+interface Format {
+  bank: Bank
+  matches: (c: Clues) => boolean
+  /** Null when the file doesn't settle it, and it's taken for a debit account. */
+  kind: (c: Clues) => AccountKind | null
+  /** The transaction type says which way the money went, and is worth keeping next to the payee. */
+  readsType?: boolean
+}
+/** How each bank's files are recognised. The first match wins, so the one that takes anything goes last. */
+const FORMATS: Format[] = [
+  { bank: 'cibc', matches: (c) => c.headerless || /cibc/.test(c.file), kind: (c) => (c.last4 || c.moneyIn.some((d) => /thank you|merci/i.test(d)) ? 'credit' : null) },
+  {
+    bank: 'wealthsimple', readsType: true,
+    matches: (c) => /chequing-activities|wealthsimple|credit-card-activit|activities-export/.test(c.file) || c.typed,
+    kind: ({ file, types }) => {
+      const moves = types.some((t) => /transfer|deposit|direct/.test(t))
+      if (/credit/.test(file) || types.some((t) => /credit.?card/.test(t) && /purchase/.test(t)) || (types.some((t) => /^purchase/.test(t)) && !moves)) return 'credit'
+      return moves || /chequing/.test(file) ? 'debit' : null
+    },
+  },
+  { bank: 'amex', matches: () => true, kind: () => 'credit' },
+]
+
 const last4Of = (s: string | undefined) => /(\d{4})\D*$/.exec(s ?? '')?.[1] ?? null
 
 export function parseBankCsv(text: string, opts: ParseOptions = {}): ParsedFile {
@@ -107,14 +133,16 @@ export function parseBankCsv(text: string, opts: ParseOptions = {}): ParsedFile 
 
   const headerNames = headerAt >= 0 ? grid[headerAt]!.map(norm) : []
   const file = (opts.filename ?? '').toLowerCase()
-  const looksWealthsimple = /chequing-activities|wealthsimple|credit-card-activit|activities-export/.test(file) || (cols.type !== undefined && (cols.currency !== undefined || headerNames.includes('balance') || cols.subtype !== undefined))
-  const bank: Bank = opts.bank ?? (headerless || /cibc/.test(file) ? 'cibc' : looksWealthsimple ? 'wealthsimple' : 'amex')
   const types = body.map((r) => `${cell(r.cells, 'type')} ${cell(r.cells, 'subtype')}`.toLowerCase())
   const last4 = last4Of(body.map((r) => cell(r.cells, 'account')).find(Boolean))
-  const kind: AccountKind = opts.kind ?? (
-    bank === 'amex' ? 'credit'
-    : bank === 'cibc' ? (last4 ? 'credit' : 'chequing')
-    : /credit/.test(file) || types.some((t) => /credit.?card/.test(t) && /purchase/.test(t)) || (types.some((t) => /^purchase/.test(t)) && !types.some((t) => /transfer|deposit|direct/.test(t))) ? 'credit' : 'chequing')
+  const clues: Clues = {
+    file, headerless, last4, types,
+    typed: cols.type !== undefined && (cols.currency !== undefined || headerNames.includes('balance') || cols.subtype !== undefined),
+    moneyIn: body.filter((r) => parseCents(cell(r.cells, 'credit'))).map((r) => cell(r.cells, 'description')),
+  }
+  const format = FORMATS.find((f) => (opts.bank ? f.bank === opts.bank : f.matches(clues)))!
+  const foundKind = opts.kind ?? format.kind(clues)
+  const account = draftAccount(format.bank, foundKind ?? 'debit', last4)
 
   // 03/04/2026 can be read two ways. Any day above 12 in the file settles it.
   const slashes = body.map((r) => SLASH.exec(cell(r.cells, 'date'))).filter((m) => m !== null)
@@ -142,19 +170,19 @@ export function parseBankCsv(text: string, opts: ParseOptions = {}): ParsedFile 
     if (cols.amount !== undefined) {
       const v = parseCents(cell(cells, 'amount'))
       if (v === null) return skip("The amount couldn't be read")
-      if (bank === 'wealthsimple') {
+      if (format.readsType) {
         const type = types[i]!
         const out = /purchase|withdraw|sent|send|spend|bill|fee|pre.?authori[sz]ed debit|outgoing|cash advance/.test(type)
         const into = /payment(?! sent)|refund|deposit|received|interest|reward|cash ?back|reimburse|incoming/.test(type)
         // Card files list purchases as positive, so the transaction type decides there.
-        if (kind === 'credit') {
+        if (account.kind === 'credit') {
           if (/purchase|cash advance|fee|interest/.test(type)) amount = /refund/.test(type) ? Math.abs(v) : signed && v < 0 && !into ? v : -Math.abs(v)
           else if (/payment|refund|reward|cash ?back/.test(type)) amount = Math.abs(v)
           else { amount = -v; guessed++ }
         } else if (signed) amount = v
         else if (out) amount = -v
         else { amount = v; if (!into) guessed++ }
-      } else amount = kind === 'credit' ? -v : v
+      } else amount = account.signed(v)
     } else {
       const debit = parseCents(cell(cells, 'debit'))
       const credit = parseCents(cell(cells, 'credit'))
@@ -164,14 +192,14 @@ export function parseBankCsv(text: string, opts: ParseOptions = {}): ParsedFile 
     if (amount === 0) return skip('Zero dollars')
     if (opts.flip) amount = -amount
 
-    // Wealthsimple splits the story over several columns, so keep the type next to the payee.
+    // Some banks split the story over several columns, so keep the type next to the payee.
     const main = cell(cells, 'description')
-    const extra = bank === 'wealthsimple' ? [cell(cells, 'type'), cell(cells, 'subtype'), cell(cells, 'notes')] : []
+    const extra = format.readsType ? [cell(cells, 'type'), cell(cells, 'subtype'), cell(cells, 'notes')] : []
     const description = [main, ...extra].filter((p, j, all) => p && all.indexOf(p) === j).join(' · ').replace(/\s+/g, ' ')
     rows.push({ date, description: description || 'No description', amountCents: amount })
   })
   if (!rows.length) throw new ParseError(skipped.length ? `No transactions could be read. First problem: line ${skipped[0]!.line}, ${skipped[0]!.reason.toLowerCase()}.` : 'This file has no transactions in it.')
   if (guessed) warnings.push(`I had to guess the direction of ${guessed} ${guessed === 1 ? 'transaction' : 'transactions'}. Check the money in and money out totals.`)
 
-  return { bank, kind, accountKey: [bank, kind, last4].filter(Boolean).join(':'), last4, dateOrder: slashes.length ? dateOrder : null, rows, skipped, warnings }
+  return { account, kindSure: foundKind !== null, dateOrder: slashes.length ? dateOrder : null, rows, skipped, warnings }
 }

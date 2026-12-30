@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type Dispatch, type ReactNode, type SetStateAction } from 'react'
 import { toast } from 'sonner'
+import { toAccount, type Account } from '../shared/accounts.ts'
 import { localToday } from '../shared/dates.ts'
 import { findRenewals } from '../shared/renewals.ts'
 import type { Category, Change, ImportOptions, ImportPreview, Plan, Renewal, RenewalMark, Rule, RuleResult, Snapshot, Tag, Widget } from '../shared/types.ts'
@@ -7,11 +8,13 @@ import type { Category, Change, ImportOptions, ImportPreview, Plan, Renewal, Ren
 type Mode = 'real' | 'sample'
 /** A bank file someone is looking over. It lives here so that opening another page doesn't lose it. */
 export interface PendingFile { inboxId?: string; options: ImportOptions; preview: ImportPreview | null; error: string }
+/** The snapshot, with its accounts turned back into debit and credit accounts. */
+export type AppData = Omit<Snapshot, 'accounts'> & { accounts: Account[] }
 /** Things that save by themselves as they are edited. */
 interface Drafts { widgets: Widget[]; plan: Plan }
 type Next<T> = T | ((now: T) => T)
 interface AppState {
-  data: Snapshot
+  data: AppData
   today: string
   renewals: Renewal[]
   mode: Mode
@@ -41,7 +44,7 @@ const UNDO = 10_000
 
 export function Provider({ children, loading }: { children: ReactNode; loading: ReactNode }) {
   const [mode, setModeState] = useState<Mode>(() => (sessionStorage.getItem('mode') === 'sample' ? 'sample' : 'real'))
-  const [data, setData] = useState<Snapshot | null>(null)
+  const [data, setData] = useState<AppData | null>(null)
   const [error, setError] = useState('')
   const [trying, setTrying] = useState(false)
   const [today, setToday] = useState(localToday)
@@ -73,7 +76,8 @@ export function Provider({ children, loading }: { children: ReactNode; loading: 
 
   const load = useCallback(async () => {
     const at = edits.current
-    const next = { ...(await call<Snapshot>('GET', '/snapshot')), ...unsaved.current }
+    const fresh = await call<Snapshot>('GET', '/snapshot')
+    const next = { ...fresh, accounts: fresh.accounts.map(toAccount), ...unsaved.current }
     // An edit made while this was on its way is newer than what came back.
     if (edits.current !== at && now.current) Object.assign(next, now.current)
     now.current = { widgets: next.widgets, plan: next.plan }

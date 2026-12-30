@@ -1,5 +1,6 @@
 import { daysBetween } from '../shared/dates.ts'
-import type { AccountKind, CategoryId } from '../shared/types.ts'
+import { isOwnTransfer, type Account } from '../shared/accounts.ts'
+import type { CategoryId } from '../shared/types.ts'
 
 const NOISE = [
   /^(point of sale|pos)\s*-?\s*/i,
@@ -37,25 +38,15 @@ const RULES: [CategoryId, RegExp][] = [
   ['fun', /netflix|spotify|disney|crave|prime video|youtube|apple\.com|itunes|steam|playstation|nintendo|xbox|cineplex|cinema|theatre|ticketmaster|eventbrite|concert|bowling|twitch|patreon|audible|lcbo|beer store|\bsaq\b|museum|airbnb|hotel|air canada|westjet|porter air|expedia/i],
   ['shopping', /amazon|amzn|best buy|canadian tire|winners|homesense|marshalls|h&m|zara|uniqlo|dollarama|staples|indigo|chapters|sephora|nike|adidas|lululemon|simons|hudson|aritzia|sport ?chek|value village|etsy|ebay|shein|temu|aliexpress|old navy|\bgap\b|shopify|apple store/i],
 ]
-const CARD_PAYMENT_IN = /payment|thank you|paiement|merci/i
-const REFUND = /refund|return|reversal|credit adjustment/i
-const OWN_TRANSFER = /amex|american express|cibc (visa|mastercard|card|credit)|credit card.{0,12}payment|payment.{0,20}(visa|mastercard|credit card)|internal.?transfer|wealthsimple|transfer (to|from) (my |own )?(savings|chequing|tfsa|rrsp|fhsa)|\b(tfsa|rrsp|fhsa)\b/i
-const EARNED = /\binterest\b|cash ?back|dividend|reward/i
 const TRANSFERISH = /transfer|e-?tfr|etransfer|payment|\beft\b|\baft\b|deposit|withdraw|internet banking|interac|virement/i
 
-export interface Categorizable { id: number; accountId: number; kind: AccountKind; date: string; description: string; merchant: string; amountCents: number }
+export interface Categorizable { id: number; account: Account; date: string; description: string; merchant: string; amountCents: number }
 
 /** The built-in guess, from the words alone. Saved rules are checked before this. */
-export function guessCategory(t: Omit<Categorizable, 'id' | 'accountId' | 'date'>): CategoryId {
-  const text = t.description
-  if (t.kind === 'credit') {
-    if (t.amountCents > 0 && CARD_PAYMENT_IN.test(text) && !REFUND.test(text)) return 'transfer'
-  } else {
-    if (t.amountCents > 0 && EARNED.test(text)) return 'income'
-    if (OWN_TRANSFER.test(text)) return 'transfer'
-    if (t.amountCents > 0) return 'income'
-  }
-  for (const [category, pattern] of RULES) if (pattern.test(`${text} ${t.merchant}`)) return category
+export function guessCategory(t: Omit<Categorizable, 'id' | 'date'>): CategoryId {
+  const movement = t.account.movement(t.description, t.amountCents)
+  if (movement) return movement
+  for (const [category, pattern] of RULES) if (pattern.test(`${t.description} ${t.merchant}`)) return category
   return 'other'
 }
 
@@ -64,13 +55,13 @@ export function guessCategory(t: Omit<Categorizable, 'id' | 'accountId' | 'date'
  * Both sides have to look like transfers, so a purchase and an unrelated refund never pair up.
  */
 export function findTransferPairs(txns: Categorizable[]): Set<number> {
-  const looks = (t: Categorizable) => TRANSFERISH.test(t.description) || OWN_TRANSFER.test(t.description)
+  const looks = (t: Categorizable) => TRANSFERISH.test(t.description) || isOwnTransfer(t.description)
   const incoming = new Map<number, Categorizable[]>()
   for (const t of txns) if (t.amountCents > 0 && looks(t)) incoming.set(t.amountCents, [...(incoming.get(t.amountCents) ?? []), t])
   const paired = new Set<number>()
   for (const out of txns.filter((t) => t.amountCents < 0 && looks(t)).sort((a, b) => a.date.localeCompare(b.date))) {
     const match = (incoming.get(-out.amountCents) ?? [])
-      .filter((t) => !paired.has(t.id) && t.accountId !== out.accountId && Math.abs(daysBetween(out.date, t.date)) <= 4)
+      .filter((t) => !paired.has(t.id) && t.account.id !== out.account.id && Math.abs(daysBetween(out.date, t.date)) <= 4)
       .sort((a, b) => Math.abs(daysBetween(out.date, a.date)) - Math.abs(daysBetween(out.date, b.date)))[0]
     if (match) { paired.add(out.id); paired.add(match.id) }
   }

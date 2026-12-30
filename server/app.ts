@@ -2,6 +2,8 @@ import { Hono } from 'hono'
 import { bodyLimit } from 'hono/body-limit'
 import { compress } from 'hono/compress'
 import { secureHeaders } from 'hono/secure-headers'
+import { isKind } from '../shared/accounts.ts'
+import { isBank } from '../shared/banks.ts'
 import type { ImportOptions } from '../shared/types.ts'
 import type { Inbox } from './inbox.ts'
 import { ParseError } from './parse.ts'
@@ -36,8 +38,8 @@ export function createApp(real: Store, inbox: Inbox | null = null) {
   const importOptions = async (json: Promise<unknown>): Promise<ImportOptions> => {
     const b = (await json) as Partial<ImportOptions> | null
     if (typeof b?.text !== 'string' || typeof b.filename !== 'string') throw new Invalid('No file was sent')
-    if (b.bank && !['amex', 'wealthsimple', 'cibc'].includes(b.bank)) throw new Invalid('Bank is not valid')
-    if (b.kind && !['chequing', 'credit'].includes(b.kind)) throw new Invalid('Account type is not valid')
+    if (b.bank && !isBank(b.bank)) throw new Invalid('Bank is not valid')
+    if (b.kind && !isKind(b.kind)) throw new Invalid('Account type is not valid')
     if (b.dateOrder && !['mdy', 'dmy'].includes(b.dateOrder)) throw new Invalid('Date order is not valid')
     return {
       text: b.text, filename: b.filename.slice(0, 200), bank: b.bank, kind: b.kind, dateOrder: b.dateOrder,

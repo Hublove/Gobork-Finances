@@ -1,18 +1,15 @@
-import { FileUp, Trash2, TriangleAlert } from 'lucide-react'
+import { CreditCard, FileUp, Landmark, Trash2, TriangleAlert } from 'lucide-react'
 import { useEffect, useRef, useState, type DragEvent } from 'react'
 import { toast } from 'sonner'
+import { KIND_NAMES, KINDS } from '../../shared/accounts.ts'
+import { BANK_IDS, BANKS } from '../../shared/banks.ts'
 import { fmtDate } from '../../shared/dates.ts'
 import type { ImportOptions, ImportPreview } from '../../shared/types.ts'
-import { Button, Card, cn, Field, Input, PageTitle, Select, TagPill } from '../components/ui.tsx'
+import { Button, Card, cn, Field, Flag, Input, PageTitle, Select, TagPill } from '../components/ui.tsx'
 import { money, plural } from '../format.ts'
 import { useApp, type PendingFile as Pending } from '../state.tsx'
 
-const HOW = [
-  { bank: 'AMEX', steps: 'On the website, open Statements & Activity, choose Download, then CSV.' },
-  { bank: 'Wealthsimple', steps: 'On the website, open Profile, then Documents, Generate document, Custom activity statement, and Download CSV. For the credit card, open the card and choose Download activities.' },
-  { bank: 'CIBC', steps: 'On the website, choose Download Transactions from the menu, pick the account and dates, then CSV.' },
-]
-const GUESSED = { amex: 'AMEX', wealthsimple: 'Wealthsimple', cibc: 'CIBC' }
+const BANK_LIST = new Intl.ListFormat('en-CA', { type: 'disjunction' }).format(BANK_IDS.map((b) => BANKS[b].name))
 
 export function Import() {
   const { data, call, change, refresh, category, tag, files, setFiles } = useApp()
@@ -73,7 +70,7 @@ export function Import() {
         className={cn('rounded-card border border-dashed p-8 text-center transition-colors', over ? 'border-accent bg-soft' : 'border-ink-2/40 bg-surface')}>
         <FileUp size={32} className="mx-auto text-accent" />
         <p className="mt-3 text-base font-semibold"><span className="pointer-coarse:hidden">Drop your bank files here</span><span className="hidden pointer-coarse:inline">Add your bank files</span></p>
-        <p className="mt-1 text-ink-2">AMEX, Wealthsimple or CIBC, as CSV. Overlapping dates are fine.</p>
+        <p className="mt-1 text-ink-2">{BANK_LIST}, as CSV. Overlapping dates are fine.</p>
         <Button look="solid" className="mt-5" disabled={busy} onClick={() => input.current?.click()}>Choose files</Button>
         <input ref={input} type="file" accept=".csv,text/csv,.txt" multiple hidden onChange={(e) => void add(e.target.files)} />
       </div>
@@ -88,7 +85,7 @@ export function Import() {
         const p = f.preview
         return (
           <Card key={`${f.options.filename}-${i}`} className="mt-4">
-            <div className="flex items-start justify-between gap-3"><div><h2 className="text-base font-semibold">{p ? p.accountName : f.options.filename}</h2><p className="text-[15px] text-ink-2">{p ? `${f.options.filename}, ${fmtDate(p.from)} to ${fmtDate(p.to, { month: 'short', day: 'numeric', year: 'numeric' })}` : ''}</p></div></div>
+            <div className="flex items-start justify-between gap-3"><div><h2 className="text-base font-semibold">{p ? p.accountName : f.options.filename}</h2><p className="text-[15px] text-ink-2">{p ? `${f.options.filename}, ${fmtDate(p.from)} to ${fmtDate(p.to, { month: 'short', day: 'numeric', year: 'numeric' })}` : ''}</p></div>{p && <Flag>{p.kind === 'credit' ? <CreditCard size={13} aria-hidden /> : <Landmark size={13} aria-hidden />}{KIND_NAMES[p.kind]}</Flag>}</div>
             {f.error && <p className="mt-3 flex gap-2 font-medium text-bad"><TriangleAlert size={20} className="shrink-0" />{f.error}</p>}
             {p && <>
               <div className="my-4 grid grid-cols-2 gap-3 sm:grid-cols-4">{[['New', String(p.newRows)], ['Already here', String(p.duplicates)], ['Money out', money(p.outCents)], ['Money in', money(p.inCents)]].map(([k, v]) => <div key={k} className="rounded-control bg-sunken p-3"><p className="text-sm text-ink-2">{k}</p><p className="text-base font-semibold">{v}</p></div>)}</div>
@@ -101,8 +98,8 @@ export function Import() {
                   <Field label="Purchases show as money in"><Button className="w-full" onClick={() => void update(i, { flip: !p.flip })}>Swap in and out</Button></Field>
                   <Field label="Account"><Select value={p.accountId ?? 0} onChange={(e) => void update(i, { accountId: Number(e.target.value), flip: undefined })}><option value={0}>New account</option>{data.accounts.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}</Select></Field>
                   {p.accountId === null && <>
-                    <Field label="Bank"><Select value={p.bank} onChange={(e) => void update(i, { bank: e.target.value as ImportPreview['bank'] })}>{Object.entries(GUESSED).map(([id, n]) => <option key={id} value={id}>{n}</option>)}</Select></Field>
-                    <Field label="Type"><Select value={p.kind} onChange={(e) => void update(i, { kind: e.target.value as ImportPreview['kind'] })}><option value="chequing">Chequing or cash</option><option value="credit">Credit card</option></Select></Field>
+                    <Field label="Bank"><Select value={p.bank} onChange={(e) => void update(i, { bank: e.target.value as ImportPreview['bank'] })}>{BANK_IDS.map((b) => <option key={b} value={b}>{BANKS[b].name}</option>)}</Select></Field>
+                    <Field label="Type"><Select value={p.kind} onChange={(e) => void update(i, { kind: e.target.value as ImportPreview['kind'] })}>{KINDS.map((k) => <option key={k} value={k}>{KIND_NAMES[k]}</option>)}</Select></Field>
                     <Field label="Account name"><Input maxLength={60} placeholder={p.accountName} value={f.options.accountName ?? ''} onChange={(e) => setFiles((x) => x.map((g, j) => (j === i ? { ...g, options: { ...g.options, accountName: e.target.value } } : g)))} /></Field>
                   </>}
                   {p.dateOrder && <Field label="Dates are written"><Select value={p.dateOrder} onChange={(e) => void update(i, { dateOrder: e.target.value as 'mdy' })}><option value="mdy">Month first</option><option value="dmy">Day first</option></Select></Field>}
@@ -115,7 +112,7 @@ export function Import() {
       })}
 
       <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-2">
-        <section><h2 className="mb-3 text-[17px] font-semibold">Where to get the files</h2><Card className="space-y-4">{HOW.map((h) => <div key={h.bank}><h3 className="font-semibold">{h.bank}</h3><p className="text-[15px] text-ink-2">{h.steps}</p></div>)}</Card></section>
+        <section><h2 className="mb-3 text-[17px] font-semibold">Where to get the files</h2><Card className="space-y-4">{BANK_IDS.map((b) => <div key={b}><h3 className="font-semibold">{BANKS[b].name}</h3><p className="text-[15px] text-ink-2">{BANKS[b].steps}</p></div>)}</Card></section>
         {data.imports.length > 0 && <section><h2 className="mb-3 text-[17px] font-semibold">Past imports</h2><Card className="py-2"><ul className="rules">{data.imports.map((r) => (
           <li key={r.id} className="py-3">
             <div className="flex items-center gap-3"><div className="min-w-0 flex-1"><p className="truncate font-medium">{data.accounts.find((a) => a.id === r.accountId)?.name}</p><p className="truncate text-sm text-ink-2">{fmtDate(r.createdAt.slice(0, 10))}, {plural(r.rows, 'transaction')}, {r.filename}</p></div><Button look="ghost" size="icon" aria-label={`Remove import ${r.filename}`} onClick={() => setUndoId(r.id)}><Trash2 size={17} /></Button></div>

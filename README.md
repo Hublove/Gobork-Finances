@@ -48,6 +48,7 @@ BANK_FILES=/srv/share/bank-files
 - **Dashboard** components each have their own accounts, dates, filters and grouping. Desktop, tablet and phone keep separate layouts.
 - **Rules** set a category or add tags, on old and new purchases. Anything you changed by hand is never overwritten. It goes to "Check these" instead. Changes can be undone, newest first, including your own edits.
 - **Student loan:** type the balance once. Payments after that date come off it, after any interest.
+- **Accounts** are either debit (money you have) or credit (money you owe). What each type does is in `shared/accounts.ts`. Banks are one list in `shared/banks.ts`, and how their files are recognised is in `FORMATS` in `server/parse.ts`. One bank can have several accounts.
 - **Net worth** needs one balance for each account, typed in under Plan. Every other day is worked out from the files. The student loan counts too, and you can add things that aren't in a bank file.
 - **Renewals** are spotted from charges that repeat weekly, monthly or yearly. Rent and other bills from **Plan** are listed apart, so the total is subscriptions only.
 

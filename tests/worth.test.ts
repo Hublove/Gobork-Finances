@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest'
-import { EMPTY_PLAN, type Account, type Plan, type Txn } from '../shared/types.ts'
+import { toAccount, type Account } from '../shared/accounts.ts'
+import { EMPTY_PLAN, type Plan, type Txn } from '../shared/types.ts'
 import { netWorth, scale } from '../shared/worth.ts'
 import { readPlan } from '../server/validate.ts'
 
 const today = '2026-12-10'
-const account = (id: number, kind: Account['kind'] = 'chequing'): Account => ({ id, key: `k${id}`, name: `Account ${id}`, bank: 'cibc', kind, flip: false, lastImportAt: null, latestTxn: null })
+const account = (id: number, kind: Account['kind'] = 'debit') => toAccount({ id, key: `k${id}`, name: `Account ${id}`, bank: 'cibc', kind, flip: false, lastImportAt: null, latestTxn: null })
 let id = 0
 const t = (date: string, amountCents: number, accountId = 1, category = 'other'): Txn => ({ id: ++id, accountId, importId: 1, date, description: 'x', merchant: 'x', amountCents, category, categorySource: 'guess', categoryRuleId: null, tags: [], locked: false })
 const run = (accounts: Account[], transactions: Txn[], worth: Partial<Plan['worth']>, loan: Partial<Plan['loan']> = {}) =>

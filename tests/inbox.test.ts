@@ -6,7 +6,8 @@ import { createApp } from '../server/app.ts'
 import { Inbox } from '../server/inbox.ts'
 import { Store } from '../server/store.ts'
 import { filesDue, loanNow } from '../shared/query.ts'
-import { EMPTY_PLAN, type Account, type Txn } from '../shared/types.ts'
+import type { AccountData } from '../shared/accounts.ts'
+import { EMPTY_PLAN, type Txn } from '../shared/types.ts'
 
 const file = (...rows: string[]) => ['Date,Description,Amount', ...rows].join('\n')
 const first = file('11/24/2026,TIM HORTONS,4.50', '11/26/2026,ESSO,40.00')
@@ -80,6 +81,23 @@ describe('bank file folder', () => {
     settle()
     expect(inbox.state().waiting.find((w) => w.filename === 'later.csv')!.reason).toMatch(/more than one/)
   })
+  it('sorts out two accounts at the same bank, and asks when a file fits both', () => {
+    const debit = (day: string) => `2026-12-${day},Interac PURCHASE ESSO,20.00,`
+    const card = (day: string, number: string) => `2026-12-${day},"ZARA TORONTO, ON",40.00,,${number}`
+    s.import({ text: debit('01'), filename: 'cibc.csv' })
+    s.import({ text: card('01', '4500********1234'), filename: 'cibc.csv' })
+    save('a.csv', debit('10'))
+    save('b.csv', card('11', '4500********1234'))
+    settle()
+    expect(inbox.state().waiting).toEqual([])
+    const [d, c] = s.accounts()
+    expect(s.transactions().map((t) => [t.date, t.accountId])).toEqual([['2026-12-11', c!.id], ['2026-12-10', d!.id], ['2026-12-01', c!.id], ['2026-12-01', d!.id]])
+    // A card whose file has no number reads just like the debit account's file.
+    s.import({ text: '2026-12-02,"ZARA TORONTO, ON",41.00,', filename: 'cibc.csv', kind: 'credit' })
+    save('c.csv', '2026-12-20,SHOP,9.00,')
+    settle()
+    expect(inbox.state().waiting).toMatchObject([{ filename: 'c.csv', reason: expect.stringMatching(/more than one/) }])
+  })
   it('explains files it cannot use, ignores everything else, and survives a missing folder', () => {
     vi.spyOn(console, 'error').mockImplementation(() => {})
     save('bad.csv', 'hello,world\n1,2')
@@ -121,7 +139,7 @@ describe('loan and reminder', () => {
     expect(loanNow([pay('2026-12-13', -30_000)], { ...loan, ratePct: 5 }, '2026-12-13')!.cents).toBe(980_000)
   })
   it('asks for files from payday until each account has one', () => {
-    const a = (name: string, lastImportAt: string | null) => ({ name, lastImportAt }) as Account
+    const a = (name: string, lastImportAt: string | null) => ({ name, lastImportAt }) as AccountData
     const names = (today: string) => filesDue([a('old', '2026-12-20T17:00:00Z'), a('new', '2026-12-24T17:00:00Z')], 4, today).accounts.map((x) => x.name)
     expect(names('2026-12-23')).toEqual([])
     expect(names('2026-12-24')).toEqual(['old'])

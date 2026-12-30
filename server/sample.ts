@@ -1,7 +1,7 @@
 import { addDays, localToday, weekday } from '../shared/dates.ts'
 import { Store } from './store.ts'
 
-// Invented people, shops and amounts. The three files go through the real importer.
+// Invented people, shops and amounts. The four files go through the real importer.
 function random(seed: number) {
   return () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647 }
 }
@@ -11,6 +11,8 @@ export function sampleFiles(today: string) {
   const pick = <T,>(xs: T[]) => xs[Math.floor(rnd() * xs.length)]!
   const amex = ['Date,Date Processed,Description,Card Member,Amount']
   const chequing: string[] = []
+  const card: string[] = []
+  let owing = ''
   const ws = ['date,transaction_type,transaction_subtype,status,payee,amount,currency,notes']
   const shops: [string, number, number, number][] = [
     ['TIM HORTONS #2231 TORONTO', 3, 11, 0.5], ['UBER *EATS TORONTO', 19, 46, 0.24], ['LOBLAWS 1029 TORONTO', 28, 92, 0.2],
@@ -38,14 +40,25 @@ export function sampleFiles(today: string) {
       ws.push(`${d},Deposit,Interac e-Transfer,completed,Alex Sample,200.00,CAD,`)
     }
     if (rnd() < 0.13) ws.push(`${d},Spend,Prepaid,completed,${pick(['Esso', 'Dollarama', 'Kensington Coffee Bar', 'Value Village'])},-${(6 + rnd() * 32).toFixed(2)},CAD,`)
+    if (day === '11') {
+      owing = (30 + ((Number(m) * 7) % 25) + 0.4).toFixed(2)
+      card.unshift(`${d},"PETRO-CANADA 4471 TORONTO, ON",${owing},,4500********1234`)
+    }
+    if (day === '24' && owing) {
+      chequing.unshift(`${d},Internet Banking INTERNET BILL PAY 0000${m}${day} CIBC VISA,${owing},`)
+      card.unshift(`${d},PAYMENT THANK YOU,,${owing},4500********1234`)
+    }
     if (day === '28') ws.push(`${d},Interest,,completed,Wealthsimple Interest,1.84,CAD,`)
   }
   return [
     { filename: 'amex-sample.csv', text: amex.join('\n') },
     { filename: 'cibc-sample.csv', text: chequing.join('\n') },
+    { filename: 'cibc-card-sample.csv', text: card.join('\n') },
     { filename: 'chequing-activities-sample.csv', text: ws.join('\n') },
   ]
 }
+
+const SAMPLE_BALANCES: Record<string, number> = { 'amex:credit': -64_210, 'cibc:debit': 412_655, 'wealthsimple:debit': 98_340 }
 
 export function sampleStore(today = localToday()): Store {
   const store = new Store(':memory:')
@@ -74,7 +87,7 @@ export function sampleStore(today = localToday()): Store {
     bills: [{ id: 'rent', name: 'Rent', amountCents: 65_000, cadence: 'monthly', match: 'SAMPLE LANDLORD' }],
     loan: { balanceCents: 1_492_000, asOf: addDays(today, -100), match: '', ratePct: 5.2, monthlyPaymentCents: 14_000 },
     worth: {
-      balances: store.accounts().map((a) => ({ key: a.key, asOf: today, cents: { amex: -64_210, cibc: 412_655, wealthsimple: 98_340 }[a.bank] })),
+      balances: store.accounts().map((a) => ({ key: a.key, asOf: today, cents: SAMPLE_BALANCES[a.key] ?? store.transactions().filter((t) => t.accountId === a.id).reduce((s, t) => s + t.amountCents, 0) })),
       items: [{ id: 'invest', name: 'Investments', kind: 'own', fresh: false, entries: [{ date: addDays(today, -110), cents: 310_000 }, { date: addDays(today, -74), cents: 342_500 }, { date: addDays(today, -38), cents: 336_000 }, { date: addDays(today, -9), cents: 381_000 }] }],
     },
   })
